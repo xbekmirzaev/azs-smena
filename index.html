@@ -75,9 +75,27 @@ html,body{overflow-x:hidden}
 .exp .x{border:none;background:none;color:var(--red);font-size:20px;width:26px;cursor:pointer;flex:none}
 .btn.small{padding:9px;margin:6px 0 4px;font-size:14px}
 .cnt{color:var(--hint);font-weight:400;font-size:13px}
+.lock{position:fixed;inset:0;background:linear-gradient(160deg,var(--red),var(--red-dark));z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;color:#fff;text-align:center}
+.lock h2{font-size:22px;margin:10px 0 4px}
+.lock p{opacity:.85;font-size:14px;margin-bottom:18px}
+.lock input{width:100%;max-width:280px;border:none;border-radius:12px;padding:14px;font-size:20px;text-align:center;letter-spacing:4px;margin-bottom:10px}
+.lock button{width:100%;max-width:280px;border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:700;background:#fff;color:var(--red);cursor:pointer}
+.lock .err{color:#ffe0e0;font-size:14px;min-height:20px;margin-top:8px}
+.who{display:flex;gap:8px;align-items:center}
+.who input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:10px 12px;font-size:16px}
+.btn.send{background:#229ed9;color:#fff;margin-bottom:8px}
 </style>
 </head>
 <body>
+
+<div class="lock" id="lock">
+  <div style="font-size:44px">🔒</div>
+  <h2>Закрытие смены</h2>
+  <p>Введите пароль, чтобы открыть калькулятор</p>
+  <input type="password" id="pw" placeholder="Пароль" autocomplete="current-password">
+  <button id="pwBtn">Войти</button>
+  <div class="err" id="pwErr"></div>
+</div>
 
 <header class="hero">
   <div class="logo" id="logo" title="Нажмите, чтобы загрузить логотип">
@@ -93,6 +111,11 @@ html,body{overflow-x:hidden}
 </header>
 
 <main>
+<div class="card">
+  <h2>👤 Кассир</h2>
+  <div class="who"><input id="cashier" placeholder="Имя кассира"></div>
+</div>
+
 <div class="card">
   <h2>🧾 Z-отчёт (общая сумма)</h2>
   <input class="num big" data-k="z" inputmode="numeric" placeholder="0">
@@ -119,6 +142,7 @@ html,body{overflow-x:hidden}
   <input class="num big" data-k="fact" inputmode="numeric" placeholder="0">
 </div>
 
+<button class="btn send" id="send">📤 Отправить отчёт в группу</button>
 <button class="btn main" id="copy">📋 Скопировать отчёт</button>
 <button class="btn sec" id="reset">Очистить смену</button>
 </main>
@@ -240,6 +264,7 @@ function update(){
 function report(){
   const T = totals(); const L=[];
   L.push('⛽ '+(station.value||'АЗС')+' Наманган — закрытие смены','📅 '+today.textContent,'');
+  if (cashier.value.trim()) L.push('👤 Кассир: '+cashier.value.trim());
   L.push('Z-отчёт: '+fmt(T.z));
   state.terms.forEach(t=>{
     L.push(t.name+': UzCard '+fmt(sum(t.uz))+' | Humo '+fmt(sum(t.humo)));
@@ -308,6 +333,30 @@ logoFile.onchange = ()=>{
   rd.readAsDataURL(f);
 };
 if (tg){ try{ tg.setHeaderColor('#d7141e'); tg.setBackgroundColor('#f6f6f7'); }catch(e){} }
+
+// Имя кассира запоминается на телефоне
+try{ cashier.value = localStorage.getItem('azs-cashier') || ''; }catch(e){}
+cashier.addEventListener('input', ()=>{ try{ localStorage.setItem('azs-cashier', cashier.value); }catch(e){} });
+
+// Отправка отчёта: открывает окно «Поделиться» в Телеграме, кассир выбирает группу
+send.onclick = ()=>{
+  if (!cashier.value.trim()){ toast('Впишите имя кассира'); cashier.focus(); return; }
+  const link = 'https://t.me/share/url?url=' + encodeURIComponent(report());
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(link); else window.open(link, '_blank');
+};
+
+// Пароль. В коде хранится только хэш, не сам пароль.
+const PW_HASH = 'a18ca8b984c187ba6556114bd5839c76b092b1573b385816651fc17407b177da';
+const PW_SALT = 'azs-nmg-2026:';
+async function sha(t){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(PW_SALT+t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+function unlock(){ lock.style.display='none'; }
+try{ if (localStorage.getItem('azs-ok') === PW_HASH) unlock(); }catch(e){}
+async function tryPw(){
+  if (await sha(pw.value) === PW_HASH){ try{ localStorage.setItem('azs-ok', PW_HASH); }catch(e){} unlock(); pw.value=''; }
+  else { pwErr.textContent = 'Неверный пароль'; pw.select(); if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error'); }
+}
+pwBtn.onclick = tryPw;
+pw.addEventListener('keydown', e=>{ if (e.key==='Enter') tryPw(); });
 
 renderAll();
 </script>
