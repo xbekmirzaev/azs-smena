@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Закрытие смены АЗС</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg: #f6f6f7;
+  --card: #ffffff;
+  --text: #1a1a1a;
+  --hint: #8a8a8f;
+  --red: #d7141e;
+  --red-dark: #a80f17;
+  --accent: var(--red);
+  --accent-text: #ffffff;
+  --line: rgba(0,0,0,.10);
+  --ok: #1f9d55; --bad: #d7141e; --warn: #d98a00;
+  --uzcard: #d7141e; --humo: #1a1a1a; --qr: #d7141e;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:0 0 210px}
+main{padding:0 12px}
+.hero{background:linear-gradient(135deg,var(--red),var(--red-dark));color:#fff;padding:18px 16px 26px;border-radius:0 0 22px 22px;margin-bottom:-12px;display:flex;align-items:center;gap:14px}
+.logo{width:58px;height:58px;border-radius:14px;background:#fff;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;position:relative}
+.logo img{width:100%;height:100%;object-fit:contain;padding:4px}
+.logo svg{width:30px;height:30px}
+.logo small{position:absolute;bottom:2px;font-size:8px;color:var(--hint)}
+.hero h1{font-size:20px;margin:0;color:#fff}
+.hero input{background:none;border:none;color:#fff;font-size:20px;font-weight:700;width:100%;padding:0}
+.hero input::placeholder{color:#ffffffb0}
+.hero .city{color:#fff;font-size:14px;font-weight:600;letter-spacing:.5px;margin-top:1px}
+.hero .sub{color:#ffffffcc;margin:2px 0 0;font-size:13px}
+.sub{color:var(--hint);font-size:13px;margin:0 4px 12px}
+.card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05);border-top:3px solid var(--red)}
+.card:first-child{position:relative}
+.card h2{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.row label{flex:0 0 28px;color:var(--hint);font-size:13px;text-align:right}
+input.num{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:10px 12px;font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
+input.num:focus{outline:none;border-color:var(--accent)}
+input.big{font-size:20px;font-weight:600;width:100%}
+html,body{overflow-x:hidden}
+.subtotal{display:flex;justify-content:space-between;border-top:1px dashed var(--line);padding-top:8px;margin-top:4px;font-weight:600}
+.subtotal span:first-child{color:var(--hint);font-weight:500}
+.term-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.term-head input{border:none;background:none;color:var(--text);font-size:16px;font-weight:700;width:60%}
+.del{border:none;background:none;color:var(--bad);font-size:13px;cursor:pointer}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cols>div{min-width:0}
+.colt{font-size:13px;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.cols .row label{flex-basis:16px}
+.cols input.num{padding:9px 8px;font-size:15px}
+.btn{display:block;width:100%;border:none;border-radius:12px;padding:12px;font-size:15px;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;border:1.5px dashed var(--accent);color:var(--accent);margin-bottom:12px}
+.btn.main{background:var(--accent);color:var(--accent-text)}
+.btn.sec{background:var(--card);color:var(--bad);margin-top:8px}
+.sum{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.08)}
+.sl{display:flex;justify-content:space-between;font-size:14px;padding:2px 0;font-variant-numeric:tabular-nums}
+.sl span:first-child{color:var(--hint)}
+.sl.total{font-size:18px;font-weight:700;padding:6px 0 2px}
+.sl.total span:first-child{color:var(--text)}
+.diff{margin-top:6px;border-radius:10px;padding:8px 10px;font-weight:700;display:flex;justify-content:space-between;font-size:16px}
+.diff.ok{background:rgba(31,157,85,.14);color:var(--ok)}
+.diff.bad{background:rgba(214,69,69,.14);color:var(--bad)}
+.diff.more{background:rgba(217,138,0,.15);color:var(--warn)}
+.diff.none{background:var(--bg);color:var(--hint);font-weight:500}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;opacity:0;transition:.25s;pointer-events:none}
+.toast.show{opacity:1}
+.exp{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.exp input.name{flex:1.3;min-width:0;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:10px;font-size:15px}
+.exp input.num{flex:1}
+.exp .x{border:none;background:none;color:var(--red);font-size:20px;width:26px;cursor:pointer;flex:none}
+.btn.small{padding:9px;margin:6px 0 4px;font-size:14px}
+.cnt{color:var(--hint);font-weight:400;font-size:13px}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="logo" id="logo" title="Нажмите, чтобы загрузить логотип">
+    <svg viewBox="0 0 24 24" fill="#d7141e"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v7h1a2 2 0 0 1 2 2v3a1 1 0 0 0 2 0V9.4l-2.7-2.7 1.4-1.4L21.4 8A2 2 0 0 1 22 9.4V17a3 3 0 0 1-6 0v-3h-1v7H4zm3-15v5h5V6H7z"/></svg>
+    <small>логотип</small>
+  </div>
+  <input type="file" id="logoFile" accept="image/*" hidden>
+  <div style="flex:1;min-width:0">
+    <input id="station" placeholder="Название АЗС" value="ЛУКОЙЛ">
+    <div class="city">Наманган</div>
+    <div class="sub">Закрытие смены · <span id="today"></span></div>
+  </div>
+</header>
+
+<main>
+<div class="card">
+  <h2>🧾 Z-отчёт (общая сумма)</h2>
+  <input class="num big" data-k="z" inputmode="numeric" placeholder="0">
+</div>
+
+<div id="terminals"></div>
+<button class="btn ghost" id="addTerm">+ Добавить терминал</button>
+
+<div class="card">
+  <h2><span class="dot" style="background:var(--qr)"></span>Оплата по QR</h2>
+  <div id="qr"></div>
+  <div class="subtotal"><span>Итого QR</span><span id="qrSum">0</span></div>
+</div>
+
+<div class="card">
+  <h2><span class="dot" style="background:var(--red)"></span>Расходы <span class="cnt" id="expCnt"></span></h2>
+  <div id="exp"></div>
+  <button class="btn ghost small" id="addExp">+ Добавить расход</button>
+  <div class="subtotal"><span>Итого расходы</span><span id="expSum">0</span></div>
+</div>
+
+<div class="card">
+  <h2>💵 Фактически пересчитано наличных</h2>
+  <input class="num big" data-k="fact" inputmode="numeric" placeholder="0">
+</div>
+
+<button class="btn main" id="copy">📋 Скопировать отчёт</button>
+<button class="btn sec" id="reset">Очистить смену</button>
+</main>
+
+<div class="sum">
+  <div class="sl"><span>Z-отчёт</span><span id="sZ">0</span></div>
+  <div class="sl"><span>UzCard</span><span id="sUz">0</span></div>
+  <div class="sl"><span>Humo</span><span id="sHumo">0</span></div>
+  <div class="sl"><span>QR</span><span id="sQr">0</span></div>
+  <div class="sl total"><span>Наличные по Z-отчёту</span><span id="sCash">0</span></div>
+  <div class="sl"><span>− Расходы</span><span id="sExp">0</span></div>
+  <div class="sl total" style="color:var(--red)"><span>Должно быть на руках</span><span id="sHand">0</span></div>
+  <div class="diff none" id="diff"><span>Введите пересчитанную сумму</span><span></span></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg){ tg.ready(); tg.expand(); }
+
+const N = 5;                     // пунктов в каждом блоке
+const KEY = 'azs-shift-v2';
+const MAX_EXP = 30;
+let state = load() || fresh();
+
+function fresh(){
+  return { z:'', fact:'', qr:Array(N).fill(''), exp:[{n:'',v:''}],
+    terms:[newTerm(1), newTerm(2)] };
+}
+function newTerm(i){ return { name:'Терминал '+i, uz:Array(N).fill(''), humo:Array(N).fill('') }; }
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+const num = s => parseFloat(String(s||'').replace(/\s/g,'').replace(',','.')) || 0;
+const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/,/g,' ');
+const sum = a => a.reduce((t,v)=>t+num(v),0);
+
+function field(val, onInput, label){
+  const r = document.createElement('div'); r.className='row';
+  if (label){ const l=document.createElement('label'); l.textContent=label; r.appendChild(l); }
+  const i = document.createElement('input');
+  i.className='num'; i.inputMode='numeric'; i.placeholder='0';
+  i.value = val ? fmt(num(val)) : '';
+  i.addEventListener('focus', ()=>{ i.value = val ? String(num(val)) : ''; });
+  i.addEventListener('input', ()=>{ val=i.value; onInput(i.value); });
+  i.addEventListener('blur', ()=>{ i.value = num(i.value) ? fmt(num(i.value)) : ''; });
+  r.appendChild(i); return r;
+}
+
+function renderList(id, arr){
+  const box = document.getElementById(id); box.innerHTML='';
+  arr.forEach((v,i)=> box.appendChild(field(v, x=>{ arr[i]=x; update(); }, (i+1)+'.')));
+}
+
+function renderExp(){
+  if (!state.exp || !state.exp.length) state.exp=[{n:'',v:''}];
+  const box = document.getElementById('exp'); box.innerHTML='';
+  state.exp.forEach((e,i)=>{
+    const r = document.createElement('div'); r.className='exp';
+    const n = document.createElement('input'); n.className='name'; n.placeholder='На что (напр. вода)'; n.value=e.n;
+    n.addEventListener('input', ()=>{ e.n=n.value; save(); });
+    const f = field(e.v, x=>{ e.v=x; update(); }).querySelector('input');
+    const x = document.createElement('button'); x.className='x'; x.textContent='×'; x.title='Удалить';
+    x.onclick = ()=>{ state.exp.splice(i,1); renderExp(); update(); };
+    r.append(n,f,x); box.appendChild(r);
+  });
+  expCnt.textContent = state.exp.length+' / '+MAX_EXP;
+  addExp.style.display = state.exp.length>=MAX_EXP ? 'none' : '';
+}
+
+function renderTerms(){
+  const box = document.getElementById('terminals'); box.innerHTML='';
+  state.terms.forEach((t,ti)=>{
+    const c = document.createElement('div'); c.className='card';
+    c.innerHTML = `<div class="term-head"><input value="${t.name.replace(/"/g,'&quot;')}"><button class="del">Удалить</button></div>
+      <div class="cols"><div><div class="colt"><span class="dot" style="background:var(--uzcard)"></span>UzCard</div><div class="uz"></div></div>
+      <div><div class="colt"><span class="dot" style="background:var(--humo)"></span>Humo</div><div class="hu"></div></div></div>
+      <div class="subtotal"><span>Итого терминал</span><span class="ts">0</span></div>`;
+    c.querySelector('.term-head input').addEventListener('input', e=>{ t.name=e.target.value; save(); });
+    c.querySelector('.del').addEventListener('click', ()=>{
+      if (state.terms.length<=1) return;
+      if (confirm('Удалить «'+t.name+'»?')){ state.terms.splice(ti,1); renderTerms(); update(); }
+    });
+    t.uz.forEach((v,i)=> c.querySelector('.uz').appendChild(field(v, x=>{ t.uz[i]=x; update(); }, (i+1))));
+    t.humo.forEach((v,i)=> c.querySelector('.hu').appendChild(field(v, x=>{ t.humo[i]=x; update(); }, (i+1))));
+    t._el = c.querySelector('.ts');
+    box.appendChild(c);
+  });
+}
+
+function totals(){
+  const uz = state.terms.reduce((a,t)=>a+sum(t.uz),0);
+  const humo = state.terms.reduce((a,t)=>a+sum(t.humo),0);
+  const qr = sum(state.qr), z = num(state.z);
+  const exp = state.exp.reduce((a,e)=>a+num(e.v),0);
+  const cash = z - uz - humo - qr;      // наличные по Z-отчёту
+  const hand = cash - exp;              // должно остаться на руках после расходов
+  return {z,uz,humo,qr,exp,cash,hand,fact:num(state.fact),hasFact:String(state.fact).trim()!==''};
+}
+
+function update(){
+  const T = totals();
+  state.terms.forEach(t=>{ if(t._el) t._el.textContent = fmt(sum(t.uz)+sum(t.humo)); });
+  qrSum.textContent = fmt(T.qr); expSum.textContent = fmt(T.exp); sExp.textContent = fmt(T.exp);
+  sZ.textContent=fmt(T.z); sUz.textContent=fmt(T.uz); sHumo.textContent=fmt(T.humo);
+  sQr.textContent=fmt(T.qr); sCash.textContent=fmt(T.cash); sHand.textContent=fmt(T.hand);
+  const d = document.getElementById('diff');
+  if (!T.hasFact){ d.className='diff none'; d.innerHTML='<span>Введите пересчитанную сумму</span><span></span>'; }
+  else {
+    const r = T.fact - T.hand;
+    if (Math.abs(r)<1){ d.className='diff ok'; d.innerHTML='<span>✅ Сходится</span><span>0</span>'; }
+    else if (r<0){ d.className='diff bad'; d.innerHTML='<span>❗ Недостача</span><span>'+fmt(-r)+'</span>'; }
+    else { d.className='diff more'; d.innerHTML='<span>⚠️ Излишек</span><span>+'+fmt(r)+'</span>'; }
+  }
+  save();
+}
+
+function report(){
+  const T = totals(); const L=[];
+  L.push('⛽ '+(station.value||'АЗС')+' Наманган — закрытие смены','📅 '+today.textContent,'');
+  L.push('Z-отчёт: '+fmt(T.z));
+  state.terms.forEach(t=>{
+    L.push(t.name+': UzCard '+fmt(sum(t.uz))+' | Humo '+fmt(sum(t.humo)));
+  });
+  L.push('UzCard всего: '+fmt(T.uz),'Humo всего: '+fmt(T.humo),'QR: '+fmt(T.qr));
+  const ex = state.exp.filter(e=>num(e.v));
+  L.push('','Наличные по Z-отчёту: '+fmt(T.cash),'Расходы: −'+fmt(T.exp));
+  ex.forEach((e,i)=>L.push('   '+(i+1)+'. '+(e.n||'Без названия')+' — '+fmt(num(e.v))));
+  L.push('Должно быть на руках: '+fmt(T.hand));
+  if (T.hasFact){
+    const r=T.fact-T.hand;
+    L.push('Фактически: '+fmt(T.fact));
+    L.push(Math.abs(r)<1?'Разница: 0 ✅':(r<0?'Недостача: '+fmt(-r)+' ❗':'Излишек: +'+fmt(r)+' ⚠️'));
+  }
+  return L.join('\n');
+}
+
+function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1600); }
+
+document.querySelectorAll('input[data-k]').forEach(i=>{
+  const k=i.dataset.k;
+  i.value = state[k] ? fmt(num(state[k])) : '';
+  i.addEventListener('focus', ()=>{ i.value = state[k] ? String(num(state[k])) : ''; });
+  i.addEventListener('input', ()=>{ state[k]=i.value; update(); });
+  i.addEventListener('blur', ()=>{ i.value = num(i.value) ? fmt(num(i.value)) : ''; });
+});
+
+addExp.onclick = ()=>{
+  if (state.exp.length>=MAX_EXP) return;
+  state.exp.push({n:'',v:''}); renderExp(); update();
+  const ins = document.querySelectorAll('#exp .name'); ins[ins.length-1].focus();
+};
+addTerm.onclick = ()=>{ state.terms.push(newTerm(state.terms.length+1)); renderTerms(); update(); };
+copy.onclick = async ()=>{
+  const txt = report();
+  try{ await navigator.clipboard.writeText(txt); toast('Отчёт скопирован'); }
+  catch(e){ const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Отчёт скопирован'); }
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+};
+reset.onclick = ()=>{
+  const go = ()=>{ state=fresh(); renderAll(); toast('Смена очищена'); };
+  if (tg && tg.showConfirm) tg.showConfirm('Очистить все данные смены?', ok=>{ if(ok) go(); });
+  else if (confirm('Очистить все данные смены?')) go();
+};
+
+function renderAll(){
+  document.querySelectorAll('input[data-k]').forEach(i=> i.value = state[i.dataset.k] ? fmt(num(state[i.dataset.k])) : '');
+  renderTerms(); renderList('qr', state.qr); renderExp(); update();
+}
+today.textContent = new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+// Название АЗС и логотип (сохраняются на устройстве)
+try{ station.value = localStorage.getItem('azs-name') || 'ЛУКОЙЛ'; }catch(e){}
+station.addEventListener('input', ()=>{ try{ localStorage.setItem('azs-name', station.value); }catch(e){} });
+function showLogo(src){ logo.innerHTML = '<img alt="Логотип" src="'+src+'">'; }
+try{ const l = localStorage.getItem('azs-logo'); if (l) showLogo(l); }catch(e){}
+logo.onclick = ()=> logoFile.click();
+logoFile.onchange = ()=>{
+  const f = logoFile.files[0]; if(!f) return;
+  const img = new Image(), rd = new FileReader();
+  rd.onload = ()=>{ img.onload = ()=>{
+      const c=document.createElement('canvas'), k=Math.min(1,256/Math.max(img.width,img.height));
+      c.width=img.width*k; c.height=img.height*k; c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      const url=c.toDataURL('image/png'); showLogo(url);
+      try{ localStorage.setItem('azs-logo', url); }catch(e){}
+    }; img.src = rd.result; };
+  rd.readAsDataURL(f);
+};
+if (tg){ try{ tg.setHeaderColor('#d7141e'); tg.setBackgroundColor('#f6f6f7'); }catch(e){} }
+
+renderAll();
+</script>
+</body>
+</html>
