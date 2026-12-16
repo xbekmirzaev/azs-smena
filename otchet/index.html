@@ -60,6 +60,7 @@ input:focus{border-color:var(--accent)}
 <div class="card bills">
   <h2>💵 Пересчёт наличных <small>штук × номинал</small></h2>
   <div id="bills"></div>
+  <div class="row"><label style="flex:1">Мелочь<br><small style="color:var(--hint);font-weight:400">всё мельче 2 000, одной суммой</small></label><input id="small_cash" inputmode="numeric" placeholder="0"></div>
   <div class="sub-h" style="margin-top:12px"><span>💲 Доллары</span></div>
   <div class="row"><label>Сумма в $</label><input id="usd_amount" inputmode="decimal" placeholder="0"></div>
   <div class="row" id="rate_row"><label>Курс (сум за 1 $)</label><input id="usd_rate" inputmode="decimal" placeholder="0"></div>
@@ -106,6 +107,7 @@ for (const k of [1, 2]) {
 const billsBox = document.getElementById("bills");
 for (const b of BILLS) billsBox.insertAdjacentHTML("beforeend",
   `<div class="row"><label>${fmt(b)}</label><input data-k="bill_${b}" inputmode="numeric" placeholder="0 шт"><span class="sum" id="bs_${b}">0</span></div>`);
+document.getElementById("small_cash").dataset.k = "small_cash";
 document.getElementById("usd_amount").dataset.k = "usd_amount";
 document.getElementById("usd_rate").dataset.k = "usd_rate";
 
@@ -165,6 +167,7 @@ function recalc() {
     document.getElementById("bs_" + b).textContent = s ? fmt(s) : "0";
     counted += s;
   }
+  counted += d.small_cash || 0;
   const usd = Math.round((d.usd_amount || 0) * (d.usd_rate || 0));
   document.getElementById("usd_sum").textContent = fmt(usd);
   counted += usd;
