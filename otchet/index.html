@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Закрытие смены АЗС</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg: var(--tg-theme-secondary-bg-color, #f2f3f5);
+  --card: var(--tg-theme-bg-color, #ffffff);
+  --text: var(--tg-theme-text-color, #15171a);
+  --hint: var(--tg-theme-hint-color, #8a8f98);
+  --line: color-mix(in srgb, var(--hint) 22%, transparent);
+  --accent: #d6001c;
+  --ok: #1f9d55; --bad: #d6001c; --warn: #d98200;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:150px}
+header{background:var(--accent);color:#fff;padding:14px 16px 16px}
+header h1{margin:0;font-size:19px;font-weight:700}
+header .sub{opacity:.9;font-size:13px;margin-top:2px}
+.card{background:var(--card);margin:10px;border-radius:14px;padding:12px 14px}
+.card h2{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.card h2 small{font-weight:400;color:var(--hint);font-size:13px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row label{flex:1;font-size:14px}
+input{width:150px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:9px;padding:9px 10px;font-size:16px;text-align:right;outline:none;font-variant-numeric:tabular-nums}
+input:focus{border-color:var(--accent)}
+.sub-h{font-size:13px;color:var(--hint);margin:10px 0 4px;display:flex;justify-content:space-between}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid input{width:100%}
+.check{font-size:13px;margin-top:8px;padding:7px 10px;border-radius:9px}
+.check.ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
+.check.bad{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.bills .row label{font-weight:600;flex:0 0 78px}
+.bills .row input{width:90px}
+.bills .sum{flex:1;text-align:right;color:var(--hint);font-variant-numeric:tabular-nums}
+.total{display:flex;justify-content:space-between;font-weight:700;padding-top:8px;font-size:16px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.bar .l{display:flex;justify-content:space-between;font-size:14px;color:var(--hint)}
+.bar .l b{color:var(--text);font-variant-numeric:tabular-nums}
+.bar .res{margin-top:4px;font-weight:700;font-size:16px;text-align:center;padding:6px;border-radius:9px}
+.res.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.res.minus{color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.res.plus{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+#send{display:none;width:100%;margin-top:8px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:700;padding:12px}
+.reset{display:block;margin:4px auto 0;background:none;border:0;color:var(--hint);font-size:13px;text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <h1>⛽ Закрытие смены</h1>
+  <div class="sub" id="sub"></div>
+</header>
+
+<div id="kassas"></div>
+
+<div class="card bills">
+  <h2>💵 Пересчёт наличных <small>штук × номинал</small></h2>
+  <div id="bills"></div>
+  <div class="sub-h" style="margin-top:12px"><span>💲 Доллары</span></div>
+  <div class="row"><label>Сумма в $</label><input id="usd_amount" inputmode="decimal" placeholder="0"></div>
+  <div class="row" id="rate_row"><label>Курс (сум за 1 $)</label><input id="usd_rate" inputmode="decimal" placeholder="0"></div>
+  <div class="row"><label>Доллары в сумах</label><span class="sum" id="usd_sum">0</span></div>
+  <div class="total"><span>ИТОГО пересчитано</span><span id="counted">0</span></div>
+</div>
+
+<button class="reset" id="reset">Очистить форму</button>
+
+<div class="bar">
+  <div class="l"><span>Наличные по кассам</span><b id="cash_decl">0</b></div>
+  <div class="l"><span>Пересчитано</span><b id="cash_cnt">0</b></div>
+  <div class="res ok" id="res">Наличные сходятся</div>
+  <button id="send">Отправить отчёт</button>
+</div>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData ? Telegram.WebApp : null;
+const BILLS = [2000, 5000, 10000, 20000, 50000, 100000, 200000];
+const SLOTS = 5;
+const KEY = "azs-otchet-draft";
+const fmt = n => Math.round(n || 0).toLocaleString("ru-RU").replace(/ /g, " ");
+
+// ── разметка касс
+const kassas = document.getElementById("kassas");
+for (const k of [1, 2]) {
+  let cards = "";
+  for (const [brand, name] of [["humo", "Humo"], ["uzcard", "Uzcard"]]) {
+    let g = "";
+    for (let i = 1; i <= SLOTS; i++) g += `<input data-k="k${k}_${brand}_${i}" inputmode="numeric" placeholder="${name} ${i}">`;
+    cards += `<div class="sub-h"><span>${name}</span><span id="k${k}_${brand}_sum">0</span></div><div class="grid">${g}</div>`;
+  }
+  kassas.insertAdjacentHTML("beforeend", `
+  <div class="card">
+    <h2>🧾 Касса ${k}</h2>
+    <div class="row"><label>Общая сумма</label><input data-k="k${k}_total" inputmode="numeric" placeholder="0"></div>
+    <div class="row"><label>Наличные</label><input data-k="k${k}_cash" inputmode="numeric" placeholder="0"></div>
+    <div class="row"><label>Карты (всего)</label><input data-k="k${k}_card" inputmode="numeric" placeholder="0"></div>
+    ${cards}
+    <div class="check ok" id="k${k}_chk1"></div>
+    <div class="check ok" id="k${k}_chk2"></div>
+  </div>`);
+}
+const billsBox = document.getElementById("bills");
+for (const b of BILLS) billsBox.insertAdjacentHTML("beforeend",
+  `<div class="row"><label>${fmt(b)}</label><input data-k="bill_${b}" inputmode="numeric" placeholder="0 шт"><span class="sum" id="bs_${b}">0</span></div>`);
+document.getElementById("usd_amount").dataset.k = "usd_amount";
+document.getElementById("usd_rate").dataset.k = "usd_rate";
+
+const inputs = [...document.querySelectorAll("input[data-k]")];
+const isFloat = el => el.dataset.k === "usd_amount" || el.dataset.k === "usd_rate";
+function num(el) {
+  let t = el.value.replace(/[\s ']/g, "");
+  if (isFloat(el)) t = t.replace(",", "."); else t = t.replace(/[.,]/g, "");
+  const v = parseFloat(t);
+  return isFinite(v) && v > 0 ? v : 0;
+}
+function data() {
+  const d = {};
+  for (const el of inputs) if (el.value.trim() !== "") d[el.dataset.k] = num(el);
+  return d;
+}
+
+// формат с пробелами при вводе: 1250000 -> 1 250 000
+for (const el of inputs) {
+  el.addEventListener("input", () => {
+    if (!isFloat(el)) {
+      const digits = el.value.replace(/\D/g, "").slice(0, 12);
+      el.value = digits ? fmt(+digits) : "";
+    }
+    recalc(); save();
+  });
+}
+
+function check(id, diff, okText, badText) {
+  const el = document.getElementById(id);
+  el.className = "check " + (diff === 0 ? "ok" : "bad");
+  el.textContent = diff === 0 ? "✓ " + okText : "⚠ " + badText + ": разница " + fmt(Math.abs(diff));
+}
+
+let state = { diff: 0, cashDecl: 0, issues: 0 };
+function recalc() {
+  const d = data();
+  let cashDecl = 0, issues = 0;
+  for (const k of [1, 2]) {
+    let cards = 0;
+    for (const brand of ["humo", "uzcard"]) {
+      let s = 0;
+      for (let i = 1; i <= SLOTS; i++) s += d[`k${k}_${brand}_${i}`] || 0;
+      document.getElementById(`k${k}_${brand}_sum`).textContent = fmt(s);
+      cards += s;
+    }
+    const total = d[`k${k}_total`] || 0, cash = d[`k${k}_cash`] || 0, card = d[`k${k}_card`] || 0;
+    cashDecl += cash;
+    const d1 = total - cash - card, d2 = card - cards;
+    if (d1) issues++; if (d2) issues++;
+    check(`k${k}_chk1`, d1, "Нал + карты = общая сумма", "Нал + карты ≠ общая сумма");
+    check(`k${k}_chk2`, d2, "Humo + Uzcard = карты", "Humo + Uzcard ≠ карты");
+  }
+  let counted = 0;
+  for (const b of BILLS) {
+    const s = b * (d["bill_" + b] || 0);
+    document.getElementById("bs_" + b).textContent = s ? fmt(s) : "0";
+    counted += s;
+  }
+  const usd = Math.round((d.usd_amount || 0) * (d.usd_rate || 0));
+  document.getElementById("usd_sum").textContent = fmt(usd);
+  counted += usd;
+  document.getElementById("counted").textContent = fmt(counted);
+  document.getElementById("cash_decl").textContent = fmt(cashDecl);
+  document.getElementById("cash_cnt").textContent = fmt(counted);
+  const diff = counted - cashDecl;
+  const res = document.getElementById("res");
+  if (diff === 0) { res.className = "res ok"; res.textContent = "✓ Наличные сходятся"; }
+  else if (diff < 0) { res.className = "res minus"; res.textContent = "Недостача: " + fmt(-diff) + " сум"; }
+  else { res.className = "res plus"; res.textContent = "Излишек: " + fmt(diff) + " сум"; }
+  state = { diff, cashDecl, issues, d };
+  const filled = Object.keys(d).length > 0;
+  if (tg && tg.MainButton) { filled ? tg.MainButton.show() : tg.MainButton.hide(); }
+  else document.getElementById("send").style.display = filled ? "block" : "none";
+}
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(data())); } catch (e) {} }
+function load() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (!d) return;
+  for (const el of inputs) {
+    const v = d[el.dataset.k];
+    if (v !== undefined && v !== null) el.value = isFloat(el) ? String(v) : fmt(v);
+  }
+}
+
+function ask(text, cb) {
+  if (tg && tg.showConfirm) tg.showConfirm(text, ok => ok && cb());
+  else if (confirm(text)) cb();
+}
+function submit() {
+  const d = data();
+  if (!Object.keys(d).length) return;
+  if ((d.usd_amount || 0) > 0 && !(d.usd_rate > 0)) {
+    const msg = "Укажите курс доллара.";
+    tg && tg.showAlert ? tg.showAlert(msg) : alert(msg);
+    document.getElementById("usd_rate").focus();
+    return;
+  }
+  let warn = "";
+  if (state.diff < 0) warn = `Недостача ${fmt(-state.diff)} сум. `;
+  else if (state.diff > 0) warn = `Излишек ${fmt(state.diff)} сум. `;
+  if (state.issues) warn += "Есть расхождения по кассам. ";
+  const go = () => {
+    const payload = JSON.stringify({ v: 1, d });
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    if (tg && tg.sendData) tg.sendData(payload);
+    else alert("Откройте форму через кнопку в Telegram-боте.");
+  };
+  if (warn) ask(warn + "Всё равно отправить?", go); else go();
+}
+
+document.getElementById("send").addEventListener("click", submit);
+document.getElementById("reset").addEventListener("click", () => ask("Очистить все поля?", () => {
+  for (const el of inputs) el.value = "";
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  recalc();
+}));
+
+const now = new Date();
+let who = "";
+if (tg) {
+  tg.ready(); tg.expand();
+  try { tg.setHeaderColor("#d6001c"); } catch (e) {}
+  const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+  if (u) who = " · " + [u.first_name, u.last_name].filter(Boolean).join(" ");
+  tg.MainButton.setParams({ text: "ОТПРАВИТЬ ОТЧЁТ", color: "#d6001c", text_color: "#ffffff" });
+  tg.MainButton.onClick(submit);
+}
+document.getElementById("sub").textContent =
+  now.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" }) + who;
+load();
+recalc();
+</script>
+</body>
+</html>
