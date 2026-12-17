@@ -3,53 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Propan AZS — smena yopish</title>
+<title>IVOLGA SERVIS — smena yopish</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{
-  --bg: var(--tg-theme-secondary-bg-color, #f2f3f5);
-  --card: var(--tg-theme-bg-color, #ffffff);
-  --text: var(--tg-theme-text-color, #15171a);
-  --hint: var(--tg-theme-hint-color, #8a8f98);
-  --line: color-mix(in srgb, var(--hint) 22%, transparent);
-  --accent: #0a7c4a;
-  --ok: #1f9d55; --bad: #d6001c; --warn: #d98200;
+  --bg:#f4f4f5; --card:#ffffff; --text:#1a1a1a; --hint:#8a8a8f;
+  --line:#ececee; --red:#d7141e; --red2:#a80f17; --soft:#fdecec;
+  --ok:#1f9d55; --warn:#d98200;
+  color-scheme: light;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:170px}
-header{background:var(--accent);color:#fff;padding:14px 16px 16px}
-header h1{margin:0;font-size:19px;font-weight:700}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:180px}
+header{background:linear-gradient(135deg,var(--red),var(--red2));color:#fff;padding:16px 16px 18px;border-bottom:4px solid #fff;box-shadow:0 2px 0 var(--red)}
+.brand{font-size:28px;font-weight:900;letter-spacing:4px;line-height:1}
+.brand span{font-weight:400;letter-spacing:3px;font-size:17px;margin-left:10px;opacity:.95}
+header h1{margin:10px 0 0;font-size:16px;font-weight:600}
 header .sub{opacity:.9;font-size:13px;margin-top:2px}
-.card{background:var(--card);margin:10px;border-radius:14px;padding:12px 14px}
-.card h2{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.card{background:var(--card);margin:10px;border-radius:14px;padding:12px 14px;border-top:3px solid var(--red);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.card h2{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between;align-items:center;color:var(--red2)}
 .card h2 small{font-weight:400;color:var(--hint);font-size:13px}
 .note{font-size:13px;color:var(--hint);margin:-4px 0 6px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
 .row label{flex:1;font-size:14px}
-input{width:150px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:9px;padding:9px 10px;font-size:16px;text-align:right;outline:none;font-variant-numeric:tabular-nums}
-input:focus{border-color:var(--accent)}
+.row label small{display:block;color:var(--hint);font-size:12px}
+input{width:150px;border:1px solid #dcdce0;background:#fafafa;color:var(--text);border-radius:9px;padding:9px 10px;font-size:16px;text-align:right;outline:none;font-variant-numeric:tabular-nums}
+input:focus{border-color:var(--red);background:#fff;box-shadow:0 0 0 3px var(--soft)}
 input.name{flex:1;width:auto;min-width:0;text-align:left}
 input.amt{width:118px}
-.del{flex:0 0 34px;height:34px;border:0;border-radius:9px;background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad);font-size:18px;line-height:1}
-.add{width:100%;margin-top:8px;border:1px dashed var(--accent);background:none;color:var(--accent);border-radius:10px;padding:10px;font-size:15px;font-weight:600}
+input.cnt{width:76px}
+.sum{min-width:96px;text-align:right;font-variant-numeric:tabular-nums;color:var(--hint)}
+.sum.has{color:var(--text);font-weight:600}
+.bill{font-weight:600;flex:1}
+.del{flex:0 0 34px;height:34px;border:0;border-radius:9px;background:var(--soft);color:var(--red);font-size:18px;line-height:1}
+.add{width:100%;margin-top:8px;border:1px dashed var(--red);background:none;color:var(--red);border-radius:10px;padding:10px;font-size:15px;font-weight:600}
 .total{display:flex;justify-content:space-between;font-weight:700;padding-top:8px;font-size:16px}
-.check{font-size:13px;margin-top:8px;padding:7px 10px;border-radius:9px;background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
-.empty{color:var(--hint);font-size:14px;padding:4px 0}
-.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.total.big{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--soft);color:var(--red2);font-size:17px}
+.sub-h{font-size:13px;font-weight:700;color:var(--red2);margin:12px 0 2px;text-transform:uppercase;letter-spacing:.5px}
+.check{font-size:13px;margin-top:8px;padding:7px 10px;border-radius:9px;background:#f0f7f3;color:var(--ok)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:3px solid var(--red);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 .bar .l{display:flex;justify-content:space-between;font-size:14px;color:var(--hint)}
 .bar .l b{color:var(--text);font-variant-numeric:tabular-nums}
 .bar .res{margin-top:4px;font-weight:700;font-size:16px;text-align:center;padding:6px;border-radius:9px}
-.res.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
-.res.minus{color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
-.res.plus{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.res.ok{color:var(--ok);background:#e8f5ee}
+.res.minus{color:#fff;background:var(--red)}
+.res.plus{color:var(--warn);background:#fdf3e1}
 .res.none{color:var(--hint);background:var(--bg)}
-#send{display:none;width:100%;margin-top:8px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:700;padding:12px}
+#send{display:none;width:100%;margin-top:8px;border:0;border-radius:10px;background:var(--red);color:#fff;font-size:16px;font-weight:700;padding:12px}
 .reset{display:block;margin:4px auto 0;background:none;border:0;color:var(--hint);font-size:13px;text-decoration:underline}
 </style>
 </head>
 <body>
 <header>
+  <div class="brand">IVOLGA<span>SERVIS</span></div>
   <h1 id="title">⛽ Propan · smenani yopish</h1>
   <div class="sub" id="sub"></div>
 </header>
@@ -85,6 +91,14 @@ input.amt{width:118px}
 </div>
 
 <div class="card">
+  <h2>📲 Kartaga o'tkazmalar <small>mijozlar kartaga</small></h2>
+  <div class="note">Har bir o'tkazmani alohida yozing — jami o'zi hisoblanadi.</div>
+  <div id="cards"></div>
+  <button class="add" id="add_card">➕ O'tkazma qo'shish</button>
+  <div class="total"><span>Jami <small id="card_n" style="font-weight:400;color:var(--hint)"></small></span><span id="card_sum">0</span></div>
+</div>
+
+<div class="card">
   <h2>💸 Xarajatlar <small>naqd puldan</small></h2>
   <div class="note">Rahbar oldi, ovqat, xo'jalik va h.k.</div>
   <div id="exps"></div>
@@ -93,8 +107,15 @@ input.amt{width:118px}
 </div>
 
 <div class="card">
-  <h2>🏦 Inkassa <small>bankka topshiriladi</small></h2>
-  <div class="row"><label>Naqd pul</label><input data-k="inkassa" data-t="money" inputmode="numeric" placeholder="0"></div>
+  <h2>🏦 Inkassa <small>qo'ldagi naqd pul</small></h2>
+  <div class="note">Har bir kupyuradan necha dona — summa o'zi hisoblanadi.</div>
+  <div id="bills"></div>
+  <div class="row"><label>Mayda pul<small>2 000 dan kichik, bitta summa</small></label><input data-k="small" data-t="money" inputmode="numeric" placeholder="0"></div>
+  <div class="sub-h">💵 Dollar</div>
+  <div class="row"><label>Summa, $</label><input data-k="usd" data-t="lit" inputmode="decimal" placeholder="0 $"></div>
+  <div class="row"><label>Kurs, 1 $ = so'm</label><input data-k="usd_rate" data-t="money" inputmode="numeric" placeholder="masalan 12 800"></div>
+  <div class="row"><label>Dollar so'mda</label><span class="sum" id="usd_sum">0</span></div>
+  <div class="total big"><span>INKASSA JAMI</span><span id="ink_sum">0</span></div>
   <div class="check" id="ink_hint"></div>
 </div>
 
@@ -102,7 +123,7 @@ input.amt{width:118px}
 
 <div class="bar">
   <div class="l"><span>Kerak (litr × narx)</span><b id="expected">0</b></div>
-  <div class="l"><span>Keldi (terminal + QR + naqd)</span><b id="received">0</b></div>
+  <div class="l"><span>Keldi (terminal + QR + karta + naqd)</span><b id="received">0</b></div>
   <div class="res none" id="res">Narxni kiriting</div>
   <button id="send">Hisobotni yuborish</button>
 </div>
@@ -113,10 +134,16 @@ const Q = new URLSearchParams(location.search);
 const LAST_PRICE = +Q.get("p") || 0;          // oldingi smenadagi narx (bot beradi)
 const EDIT = +Q.get("edit") || 0;             // yuborilgan hisobotni tuzatish
 const SEQ = Q.get("s") || "0";                // operator hisobotlari soni: yangi smena — yangi forma
-const KEY = EDIT ? "propan-edit-" + EDIT : "propan-draft-v1";
-const MAX_ITEMS = 15;
+const KEY = EDIT ? "ivolga-propan-edit-" + EDIT : "ivolga-propan-draft-v2";
+const MAX_ITEMS = 15, MAX_CARDS = 50;
+const BILLS = [200000, 100000, 50000, 20000, 10000, 5000, 2000];
+const RED = "#d7141e";
 const $ = id => document.getElementById(id);
 const fmt = n => (Math.round((n || 0) * 100) / 100).toLocaleString("ru-RU").replace(/[  ]/g, " ");
+
+$("bills").innerHTML = BILLS.map(b =>
+  `<div class="row"><span class="bill">${fmt(b)}</span><input class="cnt" data-k="bill_${b}" data-t="money" inputmode="numeric" placeholder="0 ta"><span class="sum" id="bs_${b}">0</span></div>`
+).join("");
 
 function num(el) {
   let t = el.value.replace(/[\s ']/g, "");
@@ -135,39 +162,57 @@ function bindMoney(el) {
 }
 const fixed = [...document.querySelectorAll("input[data-k]")];
 fixed.forEach(bindMoney);
+const F = k => fixed.find(el => el.dataset.k === k);
 
-// ── firmalar / xarajatlar: dinamik qatorlar
+// ── firmalar / xarajatlar / kartaga o'tkazmalar: dinamik qatorlar
 function addRow(box, kind, name = "", val = "") {
-  if (box.children.length >= MAX_ITEMS) return;
+  if (box.children.length >= (kind === "card" ? MAX_CARDS : MAX_ITEMS)) return;
   const row = document.createElement("div");
   row.className = "row item";
   const t = kind === "firm" ? "lit" : "money";
-  row.innerHTML = `<input class="name" maxlength="40" placeholder="${kind === "firm" ? "Firma nomi" : "Nima uchun"}">`
-    + `<input class="amt" data-t="${t}" inputmode="${t === "lit" ? "decimal" : "numeric"}" placeholder="${t === "lit" ? "0 l" : "0 so'm"}">`
-    + `<button class="del" title="O'chirish">×</button>`;
-  const [n, a] = row.querySelectorAll("input");
-  n.value = name;
+  if (kind === "card") {
+    row.innerHTML = `<label>${box.children.length + 1}-o'tkazma</label>`
+      + `<input class="amt" data-t="money" inputmode="numeric" placeholder="0 so'm">`
+      + `<button class="del" title="O'chirish">×</button>`;
+  } else {
+    row.innerHTML = `<input class="name" maxlength="40" placeholder="${kind === "firm" ? "Firma nomi" : "Nima uchun"}">`
+      + `<input class="amt" data-t="${t}" inputmode="${t === "lit" ? "decimal" : "numeric"}" placeholder="${t === "lit" ? "0 l" : "0 so'm"}">`
+      + `<button class="del" title="O'chirish">×</button>`;
+  }
+  const ins = row.querySelectorAll("input");
+  const a = ins[ins.length - 1], n = kind === "card" ? null : ins[0];
+  if (n) { n.value = name; n.addEventListener("input", save); }
   a.value = val === "" ? "" : (t === "lit" ? String(val).replace(".", ",") : fmt(val));
-  n.addEventListener("input", save);
   bindMoney(a);
-  row.querySelector(".del").addEventListener("click", () => { row.remove(); recalc(); save(); });
+  row.querySelector(".del").addEventListener("click", () => { row.remove(); renumber(); recalc(); save(); });
   box.appendChild(row);
-  return n;
+  return n || a;
+}
+function renumber() {
+  [...$("cards").children].forEach((r, i) => r.querySelector("label").textContent = (i + 1) + "-o'tkazma");
 }
 function rows(box) {
   return [...box.children].map(r => {
-    const [n, a] = r.querySelectorAll("input");
-    return { n: n.value.trim().replace(/\s+/g, " "), v: num(a), el: n };
+    const ins = r.querySelectorAll("input");
+    const n = ins.length > 1 ? ins[0] : null, a = ins[ins.length - 1];
+    return { n: n ? n.value.trim().replace(/\s+/g, " ") : "", v: num(a), el: n || a };
   });
 }
 $("add_firm").addEventListener("click", () => { const n = addRow($("firms"), "firm"); n && n.focus(); recalc(); save(); });
 $("add_exp").addEventListener("click", () => { const n = addRow($("exps"), "exp"); n && n.focus(); recalc(); save(); });
+$("add_card").addEventListener("click", () => { const n = addRow($("cards"), "card"); n && n.focus(); recalc(); save(); });
 
 function data() {
-  const d = {};
-  for (const el of fixed) if (el.value.trim() !== "") d[el.dataset.k] = num(el);
+  const d = { bills: {} };
+  for (const el of fixed) {
+    if (el.value.trim() === "") continue;
+    const k = el.dataset.k;
+    if (k.startsWith("bill_")) { if (num(el)) d.bills[k.slice(5)] = num(el); }
+    else d[k] = num(el);
+  }
   d.firms = rows($("firms")).filter(x => x.n && x.v).map(x => ({ n: x.n, l: x.v }));
   d.exp = rows($("exps")).filter(x => x.n && x.v).map(x => ({ n: x.n, s: x.v }));
+  d.cards = rows($("cards")).filter(x => x.v).map(x => x.v);
   return d;
 }
 
@@ -176,29 +221,47 @@ function recalc() {
   const liters = [1, 2, 3, 4].reduce((s, n) => s + (d["kol_" + n] || 0), 0);
   const firmL = d.firms.reduce((s, f) => s + f.l, 0);
   const expS = d.exp.reduce((s, e) => s + e.s, 0);
+  const cardS = d.cards.reduce((s, v) => s + v, 0);
   $("liters").textContent = fmt(liters) + " l";
   $("firm_l").textContent = fmt(firmL) + " l";
   $("exp_sum").textContent = fmt(expS);
+  $("card_sum").textContent = fmt(cardS);
+  $("card_n").textContent = d.cards.length ? `(${d.cards.length} ta)` : "";
   $("firm_total_row").style.display = $("firms").children.length ? "flex" : "none";
   $("exp_total_row").style.display = $("exps").children.length ? "flex" : "none";
   $("add_firm").textContent = $("firms").children.length ? "➕ Yana firma qo'shish" : "➕ Firma qo'shish";
   $("add_exp").textContent = $("exps").children.length ? "➕ Yana xarajat qo'shish" : "➕ Xarajat qo'shish";
+  $("add_card").textContent = $("cards").children.length ? "➕ Yana o'tkazma qo'shish" : "➕ O'tkazma qo'shish";
+  // inkassa: kupyuralar × dona + mayda + dollar × kurs
+  let ink = 0;
+  for (const b of BILLS) {
+    const s = b * (d.bills[b] || 0);
+    const el = $("bs_" + b);
+    el.textContent = fmt(s); el.className = "sum" + (s ? " has" : "");
+    ink += s;
+  }
+  ink += d.small || 0;
+  const usd = Math.round((d.usd || 0) * (d.usd_rate || 0));
+  $("usd_sum").textContent = d.usd && !d.usd_rate ? "kursni yozing" : fmt(usd);
+  $("usd_sum").className = "sum" + (usd ? " has" : "");
+  ink += usd;
+  $("ink_sum").textContent = fmt(ink);
   const price = d.price || 0;
   const expected = Math.round((liters - firmL) * price);
-  const nonCash = (d.uzcard || 0) + (d.humo || 0) + (d.qr || 0);
-  const received = nonCash + (d.inkassa || 0) + expS;
+  const nonCash = (d.uzcard || 0) + (d.humo || 0) + (d.qr || 0) + cardS;
+  const received = nonCash + ink + expS;
   $("expected").textContent = price ? fmt(expected) : "—";
   $("received").textContent = fmt(received);
   $("ink_hint").textContent = price
-    ? "Hisob bo'yicha naqd: " + fmt(expected - nonCash - expS) + " so'm"
-    : "Narxni kiritsangiz, qancha topshirish kerakligini ko'rsataman";
+    ? "Hisob bo'yicha naqd bo'lishi kerak: " + fmt(expected - nonCash - expS) + " so'm"
+    : "Narxni kiritsangiz, qancha naqd bo'lishi kerakligini ko'rsataman";
   const res = $("res");
   const diff = received - expected;
   if (!price) { res.className = "res none"; res.textContent = "Propan narxini kiriting"; }
   else if (diff === 0) { res.className = "res ok"; res.textContent = "✓ Hisob to'g'ri keldi"; }
   else if (diff < 0) { res.className = "res minus"; res.textContent = "Kamomad: " + fmt(-diff) + " so'm"; }
   else { res.className = "res plus"; res.textContent = "Ortiqcha: " + fmt(diff) + " so'm"; }
-  const filled = Object.keys(d).length > 2 || d.firms.length || d.exp.length;
+  const filled = fixed.some(el => el.value.trim() && el.dataset.k !== "price") || d.firms.length || d.exp.length || d.cards.length;
   if (tg && tg.MainButton) { filled ? tg.MainButton.show() : tg.MainButton.hide(); }
   else $("send").style.display = filled ? "block" : "none";
   return { d, diff, price };
@@ -206,19 +269,24 @@ function recalc() {
 
 // ── qoralama telefon xotirasida: formani yopib qayta ochsa ham raqamlar saqlanadi
 function save() {
-  const raw = { s: SEQ, f: {}, firms: [], exp: [] };
+  const vals = box => [...box.children].map(r => [...r.querySelectorAll("input")].map(i => i.value));
+  const raw = { s: SEQ, f: {}, firms: vals($("firms")), exp: vals($("exps")), cards: vals($("cards")) };
   for (const el of fixed) raw.f[el.dataset.k] = el.value;
-  raw.firms = [...$("firms").children].map(r => [...r.querySelectorAll("input")].map(i => i.value));
-  raw.exp = [...$("exps").children].map(r => [...r.querySelectorAll("input")].map(i => i.value));
   try { localStorage.setItem(KEY, JSON.stringify(raw)); } catch (e) {}
 }
 function fill(d) {   // tuzatish: bot yuborgan hisobot raqamlari
+  const bills = d.bills || {};
   for (const el of fixed) {
-    const v = d[el.dataset.k];
+    const k = el.dataset.k;
+    const v = k.startsWith("bill_") ? bills[k.slice(5)] : d[k];
     if (v !== undefined && v !== null && v !== 0) el.value = el.dataset.t === "lit" ? String(v).replace(".", ",") : fmt(v);
   }
+  // eski hisobot (kupyurasiz): inkassa summasi «mayda pul»ga
+  if (d.inkassa && !Object.keys(bills).length && !d.small && !d.usd) F("small").value = fmt(d.inkassa);
   for (const f of d.firms || []) addRow($("firms"), "firm", f.n, f.l);
   for (const e of d.exp || []) addRow($("exps"), "exp", e.n, e.s);
+  const cards = d.cards && d.cards.length ? d.cards : (d.card ? [d.card] : []);
+  for (const v of cards) addRow($("cards"), "card", "", v);
 }
 function load() {
   let raw = null;
@@ -228,6 +296,8 @@ function load() {
     for (const el of fixed) if (raw.f && raw.f[el.dataset.k]) el.value = raw.f[el.dataset.k];
     for (const [n, a] of raw.firms || []) { const r = addRow($("firms"), "firm"); r.value = n; r.parentNode.querySelector(".amt").value = a; }
     for (const [n, a] of raw.exp || []) { const r = addRow($("exps"), "exp"); r.value = n; r.parentNode.querySelector(".amt").value = a; }
+    for (const [a] of raw.cards || []) { const r = addRow($("cards"), "card"); r.value = a; }
+    if (!$("cards").children.length) addRow($("cards"), "card");
     return;
   }
   if (EDIT && Q.get("d")) {
@@ -236,10 +306,12 @@ function load() {
       const bytes = Uint8Array.from(atob(b + "===".slice((b.length + 3) % 4)), c => c.charCodeAt(0));
       fill(JSON.parse(new TextDecoder().decode(bytes)));
     } catch (e) {}
+    if (!$("cards").children.length) addRow($("cards"), "card");
     return;
   }
-  const p = fixed.find(el => el.dataset.k === "price");
+  const p = F("price");
   if (LAST_PRICE && !p.value) p.value = fmt(LAST_PRICE);
+  addRow($("cards"), "card");
 }
 
 function say(t) { tg && tg.showAlert ? tg.showAlert(t) : alert(t); }
@@ -249,14 +321,15 @@ function ask(text, cb) {
 }
 function submit() {
   const { d, diff, price } = recalc();
-  if (!price) { say("Propan narxini kiriting."); fixed[0].focus(); return; }
+  if (!price) { say("Propan narxini kiriting."); F("price").focus(); return; }
   for (const [box, what] of [[$("firms"), "firma"], [$("exps"), "xarajat"]]) {
     for (const x of rows(box)) {
       if ((x.n && !x.v) || (!x.n && x.v)) { say(`Har bir ${what} uchun nomi va raqamini yozing (yoki × bilan o'chiring).`); x.el.focus(); return; }
     }
   }
+  if (d.usd && !d.usd_rate) { say("Dollar kursini yozing."); F("usd_rate").focus(); return; }
   const go = () => {
-    const payload = JSON.stringify({ v: 1, edit: EDIT || undefined, d });
+    const payload = JSON.stringify({ v: 2, edit: EDIT || undefined, d });
     if (tg && tg.sendData) tg.sendData(payload);
     else say("Formani Telegram-botdagi tugma orqali oching.");
   };
@@ -267,18 +340,18 @@ function submit() {
 $("send").addEventListener("click", submit);
 $("reset").addEventListener("click", () => ask("Hamma raqamlar o'chirilsinmi?", () => {
   for (const el of fixed) el.value = "";
-  $("firms").innerHTML = ""; $("exps").innerHTML = "";
+  $("firms").innerHTML = ""; $("exps").innerHTML = ""; $("cards").innerHTML = "";
   try { localStorage.removeItem(KEY); } catch (e) {}
-  if (EDIT) location.reload(); else recalc();
+  if (EDIT) location.reload(); else { addRow($("cards"), "card"); recalc(); }
 }));
 
 let who = "";
 if (tg) {
   tg.ready(); tg.expand();
-  try { tg.setHeaderColor("#0a7c4a"); } catch (e) {}
+  try { tg.setHeaderColor(RED); tg.setBackgroundColor("#f4f4f5"); } catch (e) {}
   const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
   if (u) who = " · " + [u.first_name, u.last_name].filter(Boolean).join(" ");
-  tg.MainButton.setParams({ text: EDIT ? "TUZATISHNI YUBORISH" : "HISOBOTNI YUBORISH", color: "#0a7c4a", text_color: "#ffffff" });
+  tg.MainButton.setParams({ text: EDIT ? "TUZATISHNI YUBORISH" : "HISOBOTNI YUBORISH", color: RED, text_color: "#ffffff" });
   tg.MainButton.onClick(submit);
 }
 if (EDIT) { $("title").textContent = "✏️ №" + EDIT + " hisobotni tuzatish"; $("send").textContent = "Tuzatishni yuborish"; }
