@@ -72,7 +72,7 @@ input:focus{border-color:var(--accent)}
 const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.platform !== "unknown" ? Telegram.WebApp : null;
 const BILLS = [2000, 5000, 10000, 20000, 50000, 100000, 200000];
 const SLOTS = 5;
-const KEY = "azs-otchet-draft-v3";
+const KEY = "azs-otchet-draft-v4";
 const QR_SLOTS = 10;
 const FUELS = [["ai92", "АИ-92"], ["ai92e", "АИ-92 Евро"], ["ai95", "АИ-95"], ["ai100", "АИ-100"], ["dt", "Дизель"]];
 // цены задаёт руководитель в боте; бот передаёт их в адресе формы (?p=ai92:9900,...)
@@ -104,12 +104,6 @@ for (const k of [1, 2]) {
     <div class="check ok" id="k${k}_chk1"></div>
     <div class="check ok" id="k${k}_chk2"></div>
   </div>
-  <div class="card bills fuel">
-    <h2>⛽ Касса ${k} · литраж <small>литры × цена</small></h2>
-    ${FUELS.map(([c, n]) => `<div class="row"><label>${n}<br><small>${PRICES[c] ? fmt(PRICES[c]) + " сум/л" : "цена не задана"}</small></label><input data-k="k${k}_fuel_${c}" inputmode="decimal" placeholder="0 л"><span class="sum" id="k${k}_fs_${c}">0</span></div>`).join("")}
-    <div class="total"><span>Всего <span id="k${k}_liters">0</span> л</span><span id="k${k}_fuel_sum">0</span></div>
-    <div class="check ok" id="k${k}_chk4"></div>
-  </div>
   <div class="card bills">
     <h2>💵 Касса ${k} · пересчёт наличных <small>штук × номинал</small></h2>
     ${BILLS.map(b => `<div class="row"><label>${fmt(b)}</label><input data-k="k${k}_bill_${b}" inputmode="numeric" placeholder="0 шт"><span class="sum" id="k${k}_bs_${b}">0</span></div>`).join("")}
@@ -122,9 +116,18 @@ for (const k of [1, 2]) {
     <div class="check ok" id="k${k}_chk3"></div>
   </div>`);
 }
+// литраж — один общий на смену (обе кассы)
+kassas.insertAdjacentHTML("beforeend", `
+  <div class="card bills fuel">
+    <h2>⛽ Литраж за смену <small>обе кассы · литры × цена</small></h2>
+    ${FUELS.map(([c, n]) => `<div class="row"><label>${n}<br><small>${PRICES[c] ? fmt(PRICES[c]) + " сум/л" : "цена не задана"}</small></label><input data-k="fuel_${c}" inputmode="decimal" placeholder="0 л"><span class="sum" id="fs_${c}">0</span></div>`).join("")}
+    <div class="total"><span>Всего <span id="liters">0</span> л</span><span id="fuel_sum">0</span></div>
+    <div class="row"><label style="flex:1">Общая сумма касс 1 + 2</label><span class="sum" id="total_all">0</span></div>
+    <div class="check ok" id="chk4"></div>
+  </div>`);
 
 const inputs = [...document.querySelectorAll("input[data-k]")];
-const isFloat = el => /(usd_(amount|rate)|_fuel_\w+)$/.test(el.dataset.k);
+const isFloat = el => /(usd_(amount|rate)|fuel_\w+)$/.test(el.dataset.k);
 function num(el) {
   let t = el.value.replace(/[\s ']/g, "");
   if (isFloat(el)) t = t.replace(",", "."); else t = t.replace(/[.,]/g, "");
@@ -157,7 +160,7 @@ function check(id, diff, okText, badText) {
 let state = { diff: 0, cashDecl: 0, issues: 0 };
 function recalc() {
   const d = data();
-  let cashDecl = 0, issues = 0, counted = 0, kdiffs = [];
+  let cashDecl = 0, issues = 0, counted = 0, kdiffs = [], totalAll = 0;
   for (const k of [1, 2]) {
     let cards = 0;
     for (const brand of ["humo", "uzcard"]) {
@@ -174,20 +177,7 @@ function recalc() {
     const d1 = total - cash - card - qr, d2 = card - cards;
     if (d1) issues++; if (d2) issues++;
     check(`k${k}_chk1`, d1, "Нал + карты + QR = общая сумма", "Нал + карты + QR ≠ общая сумма");
-    // литраж × цена = общая сумма (Z-отчёт)
-    let lit = 0, fsum = 0, anyFuel = false, noPrice = [];
-    for (const [c, n] of FUELS) {
-      const l = d[`k${k}_fuel_${c}`] || 0;
-      const sm = Math.round(l * (PRICES[c] || 0));
-      document.getElementById(`k${k}_fs_${c}`).textContent = l ? (PRICES[c] ? fmt(sm) : "нет цены") : "0";
-      if (l) { anyFuel = true; lit += l; fsum += sm; if (!PRICES[c]) noPrice.push(n); }
-    }
-    document.getElementById(`k${k}_liters`).textContent = (Math.round(lit * 100) / 100).toLocaleString("ru-RU").replace(/\u00a0/g, " ");
-    document.getElementById(`k${k}_fuel_sum`).textContent = fmt(fsum);
-    const f4 = document.getElementById(`k${k}_chk4`);
-    if (!anyFuel) { f4.className = "check ok"; f4.textContent = "Введите литры по каждому топливу"; }
-    else if (noPrice.length) { f4.className = "check bad"; f4.textContent = "⚠ Нет цены: " + noPrice.join(", ") + " — бот посчитает по своим ценам"; }
-    else { const d4 = fsum - total; if (d4) issues++; check(`k${k}_chk4`, d4, "Литраж × цена = общая сумма", "Литраж × цена ≠ общая сумма"); }
+    totalAll += total;
     check(`k${k}_chk2`, d2, "Humo + Uzcard = карты", "Humo + Uzcard ≠ карты");
     // пересчёт наличных этой кассы
     let kc = 0;
@@ -209,6 +199,21 @@ function recalc() {
     kdiffs.push([k, kd]);
     counted += kc;
   }
+  // общий литраж × цена = общая сумма касс 1 + 2 (Z-отчёты)
+  let lit = 0, fsum = 0, anyFuel = false, noPrice = [];
+  for (const [c, n] of FUELS) {
+    const l = d[`fuel_${c}`] || 0;
+    const sm = Math.round(l * (PRICES[c] || 0));
+    document.getElementById(`fs_${c}`).textContent = l ? (PRICES[c] ? fmt(sm) : "нет цены") : "0";
+    if (l) { anyFuel = true; lit += l; fsum += sm; if (!PRICES[c]) noPrice.push(n); }
+  }
+  document.getElementById("liters").textContent = (Math.round(lit * 100) / 100).toLocaleString("ru-RU").replace(/\u00a0/g, " ");
+  document.getElementById("fuel_sum").textContent = fmt(fsum);
+  document.getElementById("total_all").textContent = fmt(totalAll);
+  const f4 = document.getElementById("chk4");
+  if (!anyFuel) { f4.className = "check ok"; f4.textContent = "Введите литры по каждому топливу"; }
+  else if (noPrice.length) { f4.className = "check bad"; f4.textContent = "⚠ Нет цены: " + noPrice.join(", ") + " — бот посчитает по своим ценам"; }
+  else { const d4 = fsum - totalAll; if (d4) issues++; check("chk4", d4, "Литраж × цена = общая сумма касс", "Литраж × цена ≠ общая сумма касс"); }
   document.getElementById("cash_decl").textContent = fmt(cashDecl);
   document.getElementById("cash_cnt").textContent = fmt(counted);
   const bad = kdiffs.filter(([, x]) => x !== 0);
