@@ -36,6 +36,8 @@ input:focus{border-color:var(--accent)}
 .check.bad{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
 .bills .row label{font-weight:600;flex:0 0 78px}
 .bills .row input{width:90px}
+.fuel .row label{flex:0 0 96px;line-height:1.15}
+.fuel .row label small{font-weight:400;color:var(--hint);font-size:12px}
 .bills .sum{flex:1;text-align:right;color:var(--hint);font-variant-numeric:tabular-nums}
 .total{display:flex;justify-content:space-between;font-weight:700;padding-top:8px;font-size:16px}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
@@ -70,7 +72,15 @@ input:focus{border-color:var(--accent)}
 const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.platform !== "unknown" ? Telegram.WebApp : null;
 const BILLS = [2000, 5000, 10000, 20000, 50000, 100000, 200000];
 const SLOTS = 5;
-const KEY = "azs-otchet-draft-v2";
+const KEY = "azs-otchet-draft-v3";
+const QR_SLOTS = 10;
+const FUELS = [["ai92", "АИ-92"], ["ai92e", "АИ-92 Евро"], ["ai95", "АИ-95"], ["ai100", "АИ-100"], ["dt", "Дизель"]];
+// цены задаёт руководитель в боте; бот передаёт их в адресе формы (?p=ai92:9900,...)
+const PRICES = {};
+for (const part of (new URLSearchParams(location.search).get("p") || "").split(",")) {
+  const [c, v] = part.split(":");
+  if (c && +v > 0) PRICES[c] = +v;
+}
 const fmt = n => Math.round(n || 0).toLocaleString("ru-RU").replace(/ /g, " ");
 
 // ── разметка касс
@@ -89,8 +99,16 @@ for (const k of [1, 2]) {
     <div class="row"><label>Наличные</label><input data-k="k${k}_cash" inputmode="numeric" placeholder="0"></div>
     <div class="row"><label>Карты (всего)</label><input data-k="k${k}_card" inputmode="numeric" placeholder="0"></div>
     ${cards}
+    <div class="sub-h"><span>QR (не в терминале)</span><span id="k${k}_qr_sum">0</span></div>
+    <div class="grid">${Array.from({length: QR_SLOTS}, (_, i) => `<input data-k="k${k}_qr_${i + 1}" inputmode="numeric" placeholder="QR ${i + 1}">`).join("")}</div>
     <div class="check ok" id="k${k}_chk1"></div>
     <div class="check ok" id="k${k}_chk2"></div>
+  </div>
+  <div class="card bills fuel">
+    <h2>⛽ Касса ${k} · литраж <small>литры × цена</small></h2>
+    ${FUELS.map(([c, n]) => `<div class="row"><label>${n}<br><small>${PRICES[c] ? fmt(PRICES[c]) + " сум/л" : "цена не задана"}</small></label><input data-k="k${k}_fuel_${c}" inputmode="decimal" placeholder="0 л"><span class="sum" id="k${k}_fs_${c}">0</span></div>`).join("")}
+    <div class="total"><span>Всего <span id="k${k}_liters">0</span> л</span><span id="k${k}_fuel_sum">0</span></div>
+    <div class="check ok" id="k${k}_chk4"></div>
   </div>
   <div class="card bills">
     <h2>💵 Касса ${k} · пересчёт наличных <small>штук × номинал</small></h2>
@@ -106,7 +124,7 @@ for (const k of [1, 2]) {
 }
 
 const inputs = [...document.querySelectorAll("input[data-k]")];
-const isFloat = el => /usd_(amount|rate)$/.test(el.dataset.k);
+const isFloat = el => /(usd_(amount|rate)|_fuel_\w+)$/.test(el.dataset.k);
 function num(el) {
   let t = el.value.replace(/[\s ']/g, "");
   if (isFloat(el)) t = t.replace(",", "."); else t = t.replace(/[.,]/g, "");
@@ -149,10 +167,27 @@ function recalc() {
       cards += s;
     }
     const total = d[`k${k}_total`] || 0, cash = d[`k${k}_cash`] || 0, card = d[`k${k}_card`] || 0;
+    let qr = 0;
+    for (let i = 1; i <= QR_SLOTS; i++) qr += d[`k${k}_qr_${i}`] || 0;
+    document.getElementById(`k${k}_qr_sum`).textContent = fmt(qr);
     cashDecl += cash;
-    const d1 = total - cash - card, d2 = card - cards;
+    const d1 = total - cash - card - qr, d2 = card - cards;
     if (d1) issues++; if (d2) issues++;
-    check(`k${k}_chk1`, d1, "Нал + карты = общая сумма", "Нал + карты ≠ общая сумма");
+    check(`k${k}_chk1`, d1, "Нал + карты + QR = общая сумма", "Нал + карты + QR ≠ общая сумма");
+    // литраж × цена = общая сумма (Z-отчёт)
+    let lit = 0, fsum = 0, anyFuel = false, noPrice = [];
+    for (const [c, n] of FUELS) {
+      const l = d[`k${k}_fuel_${c}`] || 0;
+      const sm = Math.round(l * (PRICES[c] || 0));
+      document.getElementById(`k${k}_fs_${c}`).textContent = l ? (PRICES[c] ? fmt(sm) : "нет цены") : "0";
+      if (l) { anyFuel = true; lit += l; fsum += sm; if (!PRICES[c]) noPrice.push(n); }
+    }
+    document.getElementById(`k${k}_liters`).textContent = (Math.round(lit * 100) / 100).toLocaleString("ru-RU").replace(/\u00a0/g, " ");
+    document.getElementById(`k${k}_fuel_sum`).textContent = fmt(fsum);
+    const f4 = document.getElementById(`k${k}_chk4`);
+    if (!anyFuel) { f4.className = "check ok"; f4.textContent = "Введите литры по каждому топливу"; }
+    else if (noPrice.length) { f4.className = "check bad"; f4.textContent = "⚠ Нет цены: " + noPrice.join(", ") + " — бот посчитает по своим ценам"; }
+    else { const d4 = fsum - total; if (d4) issues++; check(`k${k}_chk4`, d4, "Литраж × цена = общая сумма", "Литраж × цена ≠ общая сумма"); }
     check(`k${k}_chk2`, d2, "Humo + Uzcard = карты", "Humo + Uzcard ≠ карты");
     // пересчёт наличных этой кассы
     let kc = 0;
