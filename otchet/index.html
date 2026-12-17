@@ -57,22 +57,11 @@ input:focus{border-color:var(--accent)}
 
 <div id="kassas"></div>
 
-<div class="card bills">
-  <h2>💵 Пересчёт наличных <small>штук × номинал</small></h2>
-  <div id="bills"></div>
-  <div class="row"><label style="flex:1">Мелочь<br><small style="color:var(--hint);font-weight:400">всё мельче 2 000, одной суммой</small></label><input id="small_cash" inputmode="numeric" placeholder="0"></div>
-  <div class="sub-h" style="margin-top:12px"><span>💲 Доллары</span></div>
-  <div class="row"><label>Сумма в $</label><input id="usd_amount" inputmode="decimal" placeholder="0"></div>
-  <div class="row" id="rate_row"><label>Курс (сум за 1 $)</label><input id="usd_rate" inputmode="decimal" placeholder="0"></div>
-  <div class="row"><label>Доллары в сумах</label><span class="sum" id="usd_sum">0</span></div>
-  <div class="total"><span>ИТОГО пересчитано</span><span id="counted">0</span></div>
-</div>
-
 <button class="reset" id="reset">Очистить форму</button>
 
 <div class="bar">
   <div class="l"><span>Наличные по кассам</span><b id="cash_decl">0</b></div>
-  <div class="l"><span>Пересчитано</span><b id="cash_cnt">0</b></div>
+  <div class="l"><span>Сдано наличными</span><b id="cash_cnt">0</b></div>
   <div class="res ok" id="res">Наличные сходятся</div>
   <button id="send">Отправить отчёт</button>
 </div>
@@ -81,7 +70,7 @@ input:focus{border-color:var(--accent)}
 const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.platform !== "unknown" ? Telegram.WebApp : null;
 const BILLS = [2000, 5000, 10000, 20000, 50000, 100000, 200000];
 const SLOTS = 5;
-const KEY = "azs-otchet-draft";
+const KEY = "azs-otchet-draft-v2";
 const fmt = n => Math.round(n || 0).toLocaleString("ru-RU").replace(/ /g, " ");
 
 // ── разметка касс
@@ -102,17 +91,22 @@ for (const k of [1, 2]) {
     ${cards}
     <div class="check ok" id="k${k}_chk1"></div>
     <div class="check ok" id="k${k}_chk2"></div>
+  </div>
+  <div class="card bills">
+    <h2>💵 Касса ${k} · пересчёт наличных <small>штук × номинал</small></h2>
+    ${BILLS.map(b => `<div class="row"><label>${fmt(b)}</label><input data-k="k${k}_bill_${b}" inputmode="numeric" placeholder="0 шт"><span class="sum" id="k${k}_bs_${b}">0</span></div>`).join("")}
+    <div class="row"><label style="flex:1">Мелочь<br><small style="color:var(--hint);font-weight:400">всё мельче 2 000, одной суммой</small></label><input data-k="k${k}_small_cash" inputmode="numeric" placeholder="0"></div>
+    <div class="sub-h" style="margin-top:12px"><span>💲 Доллары</span></div>
+    <div class="row"><label>Сумма в $</label><input data-k="k${k}_usd_amount" inputmode="decimal" placeholder="0"></div>
+    <div class="row"><label>Курс (сум за 1 $)</label><input data-k="k${k}_usd_rate" inputmode="decimal" placeholder="0"></div>
+    <div class="row"><label>Доллары в сумах</label><span class="sum" id="k${k}_usd_sum">0</span></div>
+    <div class="total"><span>ИТОГО пересчитано</span><span id="k${k}_counted">0</span></div>
+    <div class="check ok" id="k${k}_chk3"></div>
   </div>`);
 }
-const billsBox = document.getElementById("bills");
-for (const b of BILLS) billsBox.insertAdjacentHTML("beforeend",
-  `<div class="row"><label>${fmt(b)}</label><input data-k="bill_${b}" inputmode="numeric" placeholder="0 шт"><span class="sum" id="bs_${b}">0</span></div>`);
-document.getElementById("small_cash").dataset.k = "small_cash";
-document.getElementById("usd_amount").dataset.k = "usd_amount";
-document.getElementById("usd_rate").dataset.k = "usd_rate";
 
 const inputs = [...document.querySelectorAll("input[data-k]")];
-const isFloat = el => el.dataset.k === "usd_amount" || el.dataset.k === "usd_rate";
+const isFloat = el => /usd_(amount|rate)$/.test(el.dataset.k);
 function num(el) {
   let t = el.value.replace(/[\s ']/g, "");
   if (isFloat(el)) t = t.replace(",", "."); else t = t.replace(/[.,]/g, "");
@@ -145,7 +139,7 @@ function check(id, diff, okText, badText) {
 let state = { diff: 0, cashDecl: 0, issues: 0 };
 function recalc() {
   const d = data();
-  let cashDecl = 0, issues = 0;
+  let cashDecl = 0, issues = 0, counted = 0, kdiffs = [];
   for (const k of [1, 2]) {
     let cards = 0;
     for (const brand of ["humo", "uzcard"]) {
@@ -160,26 +154,37 @@ function recalc() {
     if (d1) issues++; if (d2) issues++;
     check(`k${k}_chk1`, d1, "Нал + карты = общая сумма", "Нал + карты ≠ общая сумма");
     check(`k${k}_chk2`, d2, "Humo + Uzcard = карты", "Humo + Uzcard ≠ карты");
+    // пересчёт наличных этой кассы
+    let kc = 0;
+    for (const b of BILLS) {
+      const s = b * (d[`k${k}_bill_${b}`] || 0);
+      document.getElementById(`k${k}_bs_${b}`).textContent = s ? fmt(s) : "0";
+      kc += s;
+    }
+    kc += d[`k${k}_small_cash`] || 0;
+    const usd = Math.round((d[`k${k}_usd_amount`] || 0) * (d[`k${k}_usd_rate`] || 0));
+    document.getElementById(`k${k}_usd_sum`).textContent = fmt(usd);
+    kc += usd;
+    document.getElementById(`k${k}_counted`).textContent = fmt(kc);
+    const kd = kc - cash;
+    const el = document.getElementById(`k${k}_chk3`);
+    el.className = "check " + (kd === 0 ? "ok" : "bad");
+    el.textContent = kd === 0 ? "✓ Наличные кассы сходятся"
+      : (kd < 0 ? "⚠ Недостача: " + fmt(-kd) : "⚠ Излишек: " + fmt(kd)) + " сум (наличные кассы " + fmt(cash) + ")";
+    kdiffs.push([k, kd]);
+    counted += kc;
   }
-  let counted = 0;
-  for (const b of BILLS) {
-    const s = b * (d["bill_" + b] || 0);
-    document.getElementById("bs_" + b).textContent = s ? fmt(s) : "0";
-    counted += s;
-  }
-  counted += d.small_cash || 0;
-  const usd = Math.round((d.usd_amount || 0) * (d.usd_rate || 0));
-  document.getElementById("usd_sum").textContent = fmt(usd);
-  counted += usd;
-  document.getElementById("counted").textContent = fmt(counted);
   document.getElementById("cash_decl").textContent = fmt(cashDecl);
   document.getElementById("cash_cnt").textContent = fmt(counted);
-  const diff = counted - cashDecl;
+  const bad = kdiffs.filter(([, x]) => x !== 0);
   const res = document.getElementById("res");
-  if (diff === 0) { res.className = "res ok"; res.textContent = "✓ Наличные сходятся"; }
-  else if (diff < 0) { res.className = "res minus"; res.textContent = "Недостача: " + fmt(-diff) + " сум"; }
-  else { res.className = "res plus"; res.textContent = "Излишек: " + fmt(diff) + " сум"; }
-  state = { diff, cashDecl, issues, d };
+  if (!bad.length) { res.className = "res ok"; res.textContent = "✓ Наличные сходятся"; }
+  else {
+    res.className = "res " + (bad.some(([, x]) => x < 0) ? "minus" : "plus");
+    res.textContent = bad.map(([k, x]) => `Касса ${k}: ${x < 0 ? "недостача" : "излишек"} ${fmt(Math.abs(x))}`).join(" · ");
+  }
+  const diff = counted - cashDecl;
+  state = { diff, cashDecl, issues, d, bad };
   const filled = Object.keys(d).length > 0;
   if (tg && tg.MainButton) { filled ? tg.MainButton.show() : tg.MainButton.hide(); }
   else document.getElementById("send").style.display = filled ? "block" : "none";
@@ -203,15 +208,16 @@ function ask(text, cb) {
 function submit() {
   const d = data();
   if (!Object.keys(d).length) return;
-  if ((d.usd_amount || 0) > 0 && !(d.usd_rate > 0)) {
-    const msg = "Укажите курс доллара.";
-    tg && tg.showAlert ? tg.showAlert(msg) : alert(msg);
-    document.getElementById("usd_rate").focus();
-    return;
+  for (const k of [1, 2]) {
+    if ((d[`k${k}_usd_amount`] || 0) > 0 && !(d[`k${k}_usd_rate`] > 0)) {
+      const msg = `Касса ${k}: укажите курс доллара.`;
+      tg && tg.showAlert ? tg.showAlert(msg) : alert(msg);
+      document.querySelector(`[data-k="k${k}_usd_rate"]`).focus();
+      return;
+    }
   }
   let warn = "";
-  if (state.diff < 0) warn = `Недостача ${fmt(-state.diff)} сум. `;
-  else if (state.diff > 0) warn = `Излишек ${fmt(state.diff)} сум. `;
+  for (const [k, x] of state.bad) warn += `Касса ${k}: ${x < 0 ? "недостача" : "излишек"} ${fmt(Math.abs(x))} сум. `;
   if (state.issues) warn += "Есть расхождения по кассам. ";
   const go = () => {
     const payload = JSON.stringify({ v: 1, d });
