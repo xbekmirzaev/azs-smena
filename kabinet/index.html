@@ -116,12 +116,16 @@ const TX = {
     debtN: n => `Чтобы закрыть, отработайте ещё ${n} ${pl(n, "смену", "смены", "смен")}`,
     owedHint: "Можно попросить через «Запросить деньги»",
     shifts: "Смены", of: "из", hours: "ч", earned: "Заработано", paid: "Выдано", rate: "за смену",
-    pays: "Выплаты", mid: "15-го", midPaid: "выдан", end2: "В конце месяца", now: "по факту сейчас",
+    pays: "Выплаты", midPaid: "выдан", now: "зарплата, по факту сейчас", nextStart: "выплата начала месяца",
+    gen: ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"],
+    dm: (d, m) => `${d} ${TX.ru.gen[m]}`, pre: n => `в т.ч. ${cr(n)} до запуска бота`,
+    loan: "🔸 Личный долг", loanHint: "Отдельно от зарплаты — не вычитается, возвращаете сами",
+    loanT: {p: "Взяли в долг", m: "Вернули"},
     proj: n => `Если отработаете ещё ${n} ${pl(n, "смену", "смены", "смен")}`,
     adj: "Премии / удержания", carryP: "Остаток с прошлого месяца", carryM: "Долг с прошлого месяца",
     given: "Выдано в этом месяце", none: "Пока ничего", reqs: "Мои заявки",
     st: {pending: "ждёт", approved: "одобрено", rejected: "отказано"},
-    kind: {start: "Начало месяца", mid: "Аванс 15-го", end: "Зарплата", advance: "По заявке", other: "Выдача"},
+    kind: {start: "Начало месяца", mid: "Аванс 15-го", end: "Зарплата", advance: "По заявке", other: "Выдача", debt: "Долг (из зарплаты)"},
     cal: "Календарь смен", days: ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"],
     upd: "Данные на", refresh: "🔄 Обновить", pend: "Заявка ждёт ответа",
     rqT: "💸 Сколько денег нужно?", amt: "Сумма, сум", why: "На что (необязательно)", send: "Отправить руководителю",
@@ -134,12 +138,15 @@ const TX = {
     debtN: n => `Yopish uchun yana ${n} smena ishlang`,
     owedHint: "«Pul so'rash» orqali so'rashingiz mumkin",
     shifts: "Smenalar", of: "/", hours: "soat", earned: "Ishlab topilgan", paid: "Berilgan", rate: "smena uchun",
-    pays: "To'lovlar", mid: "15-sana", midPaid: "berilgan", end2: "Oy oxirida", now: "hozirgi holatda",
+    pays: "To'lovlar", midPaid: "berilgan", now: "oylik, hozirgi holatda", nextStart: "oy boshi to'lovi",
+    dm: (d, m) => `${d}-${TX.uz.month[m].toLowerCase()}`, pre: n => `shundan ${cr(n)} — bot ishga tushgunga qadar`,
+    loan: "🔸 Shaxsiy qarz", loanHint: "Maoshdan alohida — ushlanmaydi, o'zingiz qaytarasiz",
+    loanT: {p: "Qarz olindi", m: "Qaytarildi"},
     proj: n => `Yana ${n} smena ishlasangiz`,
     adj: "Mukofot / ushlab qolish", carryP: "O'tgan oydan qoldiq", carryM: "O'tgan oydan qarz",
     given: "Shu oyda berilgan", none: "Hozircha yo'q", reqs: "So'rovlarim",
     st: {pending: "kutilmoqda", approved: "tasdiqlandi", rejected: "rad etildi"},
-    kind: {start: "Oy boshi", mid: "15-sana avansi", end: "Oylik", advance: "So'rov bo'yicha", other: "Berilgan"},
+    kind: {start: "Oy boshi", mid: "15-sana avansi", end: "Oylik", advance: "So'rov bo'yicha", other: "Berilgan", debt: "Qarz (maoshdan)"},
     cal: "Smenalar taqvimi", days: ["Du","Se","Ch","Pa","Ju","Sh","Ya"],
     upd: "Ma'lumot vaqti", refresh: "🔄 Yangilash", pend: "So'rov javob kutmoqda",
     rqT: "💸 Qancha pul kerak?", amt: "Summa, so'm", why: "Nima uchun (ixtiyoriy)", send: "Rahbarga yuborish",
@@ -161,9 +168,10 @@ const DEMO = {
           end_now: -300000, end_proj: 1300000, remaining: 4, debt: 300000, debt_shifts: 1},
       sh: [1,4,7,10,13,16].map(d => [Date.UTC(2026, 11, d, 3) / 1000, Date.UTC(2026, 11, d + 1, 3) / 1000, 1]),
       pay: [[Date.UTC(2026, 11, 1, 6) / 1000, "start", 1000000], [Date.UTC(2026, 11, 15, 6) / 1000, "mid", 1500000], [Date.UTC(2026, 11, 9, 6) / 1000, "advance", 200000]],
-      rq: [[Date.UTC(2026, 11, 9, 5) / 1000, 200000, "approved", 200000]]},
+      rq: [[Date.UTC(2026, 11, 9, 5) / 1000, 200000, "approved", 200000]],
+      sp: 1000000, lb: 1500000, ln: [[Date.UTC(2026, 10, 20, 6) / 1000, 2000000], [Date.UTC(2026, 11, 5, 6) / 1000, -500000]]},
   o: {r: "o", l: "ru", m: "2026-12", ts: Math.floor(Date.now() / 1000),
-      ws: [["Азиз Каримов", "lukoil", "Лукойл", "Оператор", Math.floor(Date.now() / 1000) - 5 * 3600, 6, 10, 2400000, 2700000, -300000, 1, 144],
+      ws: [["Азиз Каримов", "lukoil", "Лукойл", "Оператор", Math.floor(Date.now() / 1000) - 5 * 3600, 6, 10, 2400000, 2700000, -300000, 1, 144, 1500000],
            ["Малика", "lukoil", "Лукойл", "Универсал", 0, 14, 26, 2692308, 3000000, -307692, 2, 130],
            ["Бобур", "propan", "Пропан", "Заправщик", 0, 9, 15, 2400000, 1000000, 1400000, 0, 216]],
       rq: [[7, "Бобур", 300000, "Дори учун", 1400000]]},
@@ -209,21 +217,28 @@ function renderWorker() {
     h += `<div class="card hero ok"><div class="muted">${L.owed}</div><div class="big num">${fmt(Math.max(0, c.balance))} ${L.som}</div>
           <div class="muted">${D.pend ? "⏳ " + L.pend + ": " + fmt(D.pend) + " " + L.som : L.owedHint}</div></div>`;
   }
+  const mo = +D.m.slice(5, 7) - 1, lastD = new Date(+D.m.slice(0, 4), mo + 1, 0).getDate();
   const pct = Math.min(100, D.norm ? c.credits / D.norm * 100 : 0);
   h += `<div class="card"><h2>${L.shifts} <small>${fmt(D.rate)} ${L.som} ${L.rate}</small></h2>
         <div class="big num">${cr(c.credits)} <span class="muted" style="font-size:16px">${L.of} ${cr(D.norm)} · ${fmt(c.hours)} ${L.hours}</span></div>
-        <div class="bar"><i style="width:${pct}%"></i></div></div>`;
+        <div class="bar"><i style="width:${pct}%"></i></div>${c.pre ? `<div class="muted">${L.pre(c.pre)}</div>` : ""}</div>`;
   h += `<div class="tiles"><div class="tile"><div class="muted">${L.earned}</div><div class="v">${money(c.earned)}</div></div>
         <div class="tile"><div class="muted">${L.paid}</div><div class="v">${money(c.paid)}</div></div></div>`;
   h += `<div class="card"><h2>${L.pays}</h2>
-        <div class="row"><div class="l">${L.mid}</div><b>${c.mid_paid ? `<span class="badge ok">✔ ${L.midPaid}</span>` : money(c.mid_due)}</b></div>
-        <div class="row"><div class="l">${L.end2}<small>${L.now}</small></div><b>${money(Math.max(0, c.end_now))}</b></div>
+        <div class="row"><div class="l">${L.dm(15, mo)}</div><b>${c.mid_paid ? `<span class="badge ok">✔ ${L.midPaid}</span>` : money(c.mid_due)}</b></div>
+        <div class="row"><div class="l">${L.dm(lastD, mo)}<small>${L.now}</small></div><b>${money(Math.max(0, c.end_now))}</b></div>
         ${c.remaining ? `<div class="row"><div class="l">📈 ${L.proj(c.remaining)}</div><b>~${money(Math.max(0, c.end_proj))}</b></div>` : ""}
+        ${D.sp ? `<div class="row"><div class="l">${L.dm(1, (mo + 1) % 12)}<small>${L.nextStart}</small></div><b>${money(D.sp)}</b></div>` : ""}
         ${c.adj ? `<div class="row"><div class="l">${L.adj}</div><b class="num">${c.adj > 0 ? "+" : "−"}${fmt(Math.abs(c.adj))}</b></div>` : ""}
         ${c.carry >= 1 ? `<div class="row"><div class="l">${L.carryP}</div><b class="num">+${fmt(c.carry)}</b></div>` : ""}
         ${c.carry <= -1 ? `<div class="row"><div class="l">${L.carryM}</div><b class="num">−${fmt(-c.carry)}</b></div>` : ""}
         </div>`;
   h += `<div class="actions"><button class="btn" id="b_req">${L.req}</button></div>`;
+  if (D.lb || (D.ln || []).length) {
+    h += `<div class="card"><h2>${L.loan} <b class="num" style="color:${D.lb > 0 ? "var(--warn)" : "var(--ok)"}">${fmt(D.lb)} ${L.som}</b></h2>
+      <div class="muted">${L.loanHint}</div>${(D.ln || []).map(r =>
+        `<div class="row"><div class="l">${L.loanT[r[1] > 0 ? "p" : "m"]}<small>${dt(r[0])}</small></div><b class="num">${r[1] > 0 ? "+" : "−"}${fmt(Math.abs(r[1]))}</b></div>`).join("")}</div>`;
+  }
   h += `<div class="card"><h2>${L.cal} <small>${monthTitle(D.m)}</small></h2><div class="cal" id="cal"></div></div>`;
   h += `<div class="card"><h2>${L.given}</h2>${(D.pay || []).length ? D.pay.map(p =>
         `<div class="row"><div class="l">${L.kind[p[1]] || p[1]}<small>${p[0] ? dt(p[0]) : ""}</small></div><b>${money(p[2])}</b></div>`).join("")
@@ -285,7 +300,7 @@ function setupSheet() {
 function renderOwner() {
   document.getElementById("title").textContent = "📊 Панель руководителя";
   document.getElementById("sub").textContent = monthTitle(D.m);
-  const ws = D.ws.map(w => ({n: w[0], sc: w[1], st: w[2], p: w[3], on: w[4], cr: w[5], norm: w[6], earned: w[7], paid: w[8], bal: w[9], ds: w[10], h: w[11]}));
+  const ws = D.ws.map(w => ({n: w[0], sc: w[1], st: w[2], p: w[3], on: w[4], cr: w[5], norm: w[6], earned: w[7], paid: w[8], bal: w[9], ds: w[10], h: w[11], ln: w[12] || 0}));
   const onShift = ws.filter(w => w.on);
   const debt = ws.reduce((a, w) => a + (w.bal < 0 ? -w.bal : 0), 0);
   const owed = ws.reduce((a, w) => a + (w.bal > 0 ? w.bal : 0), 0);
@@ -296,6 +311,8 @@ function renderOwner() {
     <div class="tile"><div class="muted">Выдано</div><div class="v">${money(ws.reduce((a, w) => a + w.paid, 0))}</div></div>
     <div class="tile"><div class="muted">Должны сотрудникам</div><div class="v">${money(owed)}</div></div>
     <div class="tile"><div class="muted">Долги сотрудников</div><div class="v" style="color:var(--bad)">${money(debt)}</div></div></div>`;
+  const loans = ws.reduce((a, w) => a + w.ln, 0);
+  if (loans) h += `<div class="card"><div class="row" style="border:0;padding:0"><div class="l">🔸 Личные долги<small>отдельно от зарплаты, возвращают сами</small></div><b style="color:var(--warn)">${money(loans)}</b></div></div>`;
   if (D.rq.length) {
     h += `<div class="card"><h2>💸 Заявки на деньги</h2>${D.rq.map(r => `<div class="req">
       <div class="row" style="border:0;padding:0"><div class="l"><b>${esc(r[1])}</b><small>${esc(r[3] || "")}</small></div><b>${money(r[2])}</b></div>
@@ -315,7 +332,8 @@ function renderOwner() {
       <div class="row"><div class="l">Заработано</div><b>${money(w.earned)}</b></div>
       <div class="row"><div class="l">Выдано</div><b>${money(w.paid)}</b></div>
       <div class="row"><div class="l">${w.bal < 0 ? "Долг" : "К выдаче"}</div>
-        <b style="color:${w.bal < 0 ? "var(--bad)" : "var(--ok)"}">${money(Math.abs(w.bal))}${w.bal < 0 ? ` <small class="muted">(${w.ds} см.)</small>` : ""}</b></div></div>`;
+        <b style="color:${w.bal < 0 ? "var(--bad)" : "var(--ok)"}">${money(Math.abs(w.bal))}${w.bal < 0 ? ` <small class="muted">(${w.ds} см.)</small>` : ""}</b></div>
+      ${w.ln ? `<div class="row"><div class="l">🔸 Личный долг</div><b style="color:var(--warn)">${money(w.ln)}</b></div>` : ""}</div>`;
   }
   if (!ws.length) h += `<div class="card muted">Сотрудников пока нет. Добавьте их в боте: «👥 Сотрудники».</div>`;
   app.innerHTML = h;
