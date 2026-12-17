@@ -115,6 +115,7 @@ const TX = {
     req: "💸 Запросить деньги", owed: "Заработано и ещё не выдано", debt: "Выдано больше, чем заработано",
     debtN: n => `Чтобы закрыть, отработайте ещё ${n} ${pl(n, "смену", "смены", "смен")}`,
     owedHint: "Можно попросить через «Запросить деньги»",
+    ahead: "Выдано вперёд — аванс ещё не отработан", aheadN: n => `Закроется за ${n} ${pl(n, "смену", "смены", "смен")}`,
     shifts: "Смены", of: "из", hours: "ч", earned: "Заработано", paid: "Выдано", rate: "за смену",
     pays: "Выплаты", midPaid: "выдан", now: "зарплата, по факту сейчас", nextStart: "выплата начала месяца",
     gen: ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"],
@@ -137,6 +138,7 @@ const TX = {
     req: "💸 Pul so'rash", owed: "Ishlab topilgan, hali berilmagan", debt: "Ishlab topilganidan ko'p berilgan",
     debtN: n => `Yopish uchun yana ${n} smena ishlang`,
     owedHint: "«Pul so'rash» orqali so'rashingiz mumkin",
+    ahead: "Oldindan berilgan — avans hali ishlanmagan", aheadN: n => `${n} smenada yopiladi`,
     shifts: "Smenalar", of: "/", hours: "soat", earned: "Ishlab topilgan", paid: "Berilgan", rate: "smena uchun",
     pays: "To'lovlar", midPaid: "berilgan", now: "oylik, hozirgi holatda", nextStart: "oy boshi to'lovi",
     dm: (d, m) => `${d}-${TX.uz.month[m].toLowerCase()}`, pre: n => `shundan ${cr(n)} — bot ishga tushgunga qadar`,
@@ -210,7 +212,10 @@ function renderWorker() {
   } else {
     h += `<div class="actions"><button class="btn green" id="b_start">${L.start}</button></div>`;
   }
-  if (c.debt >= 1) {
+  if (c.debt >= 1 && c.debt_shifts <= c.remaining) {
+    h += `<div class="card hero"><div class="muted">${L.ahead}</div><div class="big num">${fmt(c.debt)} ${L.som}</div>
+          <div>${L.aheadN(c.debt_shifts)}</div></div>`;
+  } else if (c.debt >= 1) {
     h += `<div class="card hero bad"><div class="muted">${L.debt}</div><div class="big num">${fmt(c.debt)} ${L.som}</div>
           <div>${L.debtN(c.debt_shifts)}</div></div>`;
   } else {
