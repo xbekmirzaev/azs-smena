@@ -55,6 +55,12 @@ header .sub{opacity:.9;font-size:13px;margin-top:3px}
 .cal .d.half{background:linear-gradient(135deg,var(--accent) 50%,var(--bg) 50%);color:#fff;font-weight:700}
 .cal .d.on{background:var(--ok);color:#fff;font-weight:700}
 .cal .d.today{outline:2px solid var(--text)}
+.cal .d.pl{box-shadow:inset 0 0 0 2px var(--accent);font-weight:700}
+.cal .d.miss{background:color-mix(in srgb,var(--bad) 22%,var(--bg));color:var(--bad);font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--hint);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-2px;margin-right:4px;background:var(--bg)}
+.legend i.w{background:var(--accent)} .legend i.pl{box-shadow:inset 0 0 0 2px var(--accent)} .legend i.miss{background:color-mix(in srgb,var(--bad) 40%,var(--bg))}
+.names{font-size:14px;line-height:1.5}
 .badge{font-size:12px;padding:3px 8px;border-radius:20px;white-space:nowrap}
 .badge.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
 .badge.bad{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
@@ -128,7 +134,15 @@ const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.platform !== "u
 if (tg) { tg.ready(); tg.expand(); }
 
 // данные кладёт бот в адрес: #d=<base64 JSON>
-function readData() {
+async function readData() {
+  const z = location.hash.match(/z=([A-Za-z0-9_\-=]+)/);
+  if (z) {   // панель руководителя: данные сжаты
+    try {
+      const b = atob(z[1].replace(/-/g, "+").replace(/_/g, "/"));
+      const st = new Blob([Uint8Array.from(b, c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      return JSON.parse(await new Response(st).text());
+    } catch (e) { return {r: "x"}; }
+  }
   const m = location.hash.match(/d=([A-Za-z0-9_\-=]+)/);
   if (m) {
     try {
@@ -163,6 +177,9 @@ const TX = {
     upd: "Данные на", refresh: "🔄 Обновить", pend: "Заявка ждёт ответа",
     rqT: "💸 Сколько денег нужно?", amt: "Сумма, сум", why: "На что (необязательно)", send: "Отправить руководителю",
     close: "Закрыть", bad: "Введите сумму", som: "сум", noData: "Откройте кабинет кнопкой в боте.",
+    next: "Следующая выплата", h1: "за смены 1–15", h2: d => `за смены 16–${d}`, ifSched: "если отработаете все смены по графику",
+    sched: "🗓 График", nx: "Ваши смены", missed: n => `Пропущено по графику: ${n} — за эти смены деньги не начисляются`,
+    lg: {w: "отработано", pl: "по графику", miss: "пропуск"}, startPaid: "выплата 1-го", given2: "выдано",
   },
   uz: {
     cab: "Mening kabinetim", month: ["Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentabr","Oktabr","Noyabr","Dekabr"],
@@ -185,6 +202,9 @@ const TX = {
     upd: "Ma'lumot vaqti", refresh: "🔄 Yangilash", pend: "So'rov javob kutmoqda",
     rqT: "💸 Qancha pul kerak?", amt: "Summa, so'm", why: "Nima uchun (ixtiyoriy)", send: "Rahbarga yuborish",
     close: "Yopish", bad: "Summani kiriting", som: "so'm", noData: "Kabinetni botdagi tugma orqali oching.",
+    next: "Keyingi to'lov", h1: "1–15 smenalar uchun", h2: d => `16–${d} smenalar uchun`, ifSched: "grafik bo'yicha barcha smenalarni ishlasangiz",
+    sched: "🗓 Grafik", nx: "Smenalaringiz", missed: n => `Grafik bo'yicha o'tkazib yuborilgan: ${n} — bu smenalar uchun pul hisoblanmaydi`,
+    lg: {w: "ishlangan", pl: "grafik bo'yicha", miss: "o'tkazilgan"}, startPaid: "oy boshi to'lovi", given2: "berildi",
   },
 };
 function pl(n, a, b, c) { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a : (d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c); }
@@ -204,7 +224,7 @@ const DEMO = {
       pay: [[Date.UTC(2026, 11, 1, 6) / 1000, "start", 1000000], [Date.UTC(2026, 11, 15, 6) / 1000, "mid", 1500000], [Date.UTC(2026, 11, 9, 6) / 1000, "advance", 200000]],
       rq: [[Date.UTC(2026, 11, 9, 5) / 1000, 200000, "approved", 200000]],
       sp: 1000000, lb: 1500000, ln: [[Date.UTC(2026, 10, 20, 6) / 1000, 2000000], [Date.UTC(2026, 11, 5, 6) / 1000, -500000]]},
-  o: {r: "o", l: "ru", v: 2, m: "2026-12", ts: Math.floor(Date.now() / 1000), bp: 1,
+  o: {r: "o", l: "ru", v: 3, m: "2026-12", ts: Math.floor(Date.now() / 1000), bp: 1,
       pp: {start: "2026-12", mid: "2026-12", end: "2026-11"},
       ws: [[1, "Азиз Каримов", "lukoil", "operator", Math.floor(Date.now() / 1000) - 5 * 3600, 6, 10, 2400000, 2700000, -300000, 1, 144, 1500000,
             4000000, 1000000, 24, 1, 1, "+998901234567", 5, [0, 0, 0], [1, 1, 0], [[11, 1, "s", 1000000], [12, 15, "m", 1500000], [13, 9, "a", 200000]],
@@ -212,12 +232,11 @@ const DEMO = {
            [2, "Малика", "lukoil", "universal", 0, 14, 26, 2692308, 3000000, -307692, 2, 130, 0,
             5000000, 1000000, 10, 1, 1, "+998930000001", 13, [0, 0, 1384615], [1, 1, 0], [[14, 1, "s", 1000000], [15, 15, "m", 2000000]], [], [], 0, 12, 2000000],
            [3, "Бобур", "propan", "fueler", 0, 9, 15, 2400000, 1000000, 1400000, 0, 216, 0,
-            4000000, 1000000, 24, 1, 0, "+998977777777", 0, [0, 1400000, 0], [1, 0, 0], [[16, 1, "s", 1000000]], [], [], 1400000, 6, 3000000, 0]],
+            4000000, 1000000, 24, 1, 0, "+998977777777", 0, [0, 1400000, 0], [1, 0, 0], [[16, 1, "s", 1000000]], [], [], 1400000, 6, 3000000]],
       rq: [[7, "Бобур", 300000, "Дори учун", 1400000]]},
 };
 
-const D = readData();
-const L = TX[(D && D.l) === "uz" ? "uz" : "ru"];
+let D = null, L = TX.ru;
 const app = document.getElementById("app");
 const money = n => `<span class="num">${fmt(n)} ${L.som}</span>`;
 
@@ -249,39 +268,47 @@ function renderWorker() {
   } else {
     h += `<div class="actions"><button class="btn green" id="b_start">${L.start}</button></div>`;
   }
-  if (c.debt >= 1 && c.debt_shifts <= c.remaining) {
-    h += `<div class="card hero"><div class="muted">${L.ahead}</div><div class="big num">${fmt(c.debt)} ${L.som}</div>
-          <div>${L.aheadN(c.debt_shifts)}</div></div>`;
-  } else if (c.debt >= 1) {
+  const mo = +D.m.slice(5, 7) - 1, lastD = new Date(+D.m.slice(0, 4), mo + 1, 0).getDate();
+  const early = !c.mid_paid && c.mid_plan && new Date().getDate() <= 15;
+  if (c.debt >= 1) {
     h += `<div class="card hero bad"><div class="muted">${L.debt}</div><div class="big num">${fmt(c.debt)} ${L.som}</div>
           <div>${L.debtN(c.debt_shifts)}</div></div>`;
   } else {
-    h += `<div class="card hero ok"><div class="muted">${L.owed}</div><div class="big num">${fmt(Math.max(0, c.balance))} ${L.som}</div>
-          <div class="muted">${D.pend ? "⏳ " + L.pend + ": " + fmt(D.pend) + " " + L.som : L.owedHint}</div></div>`;
+    h += `<div class="card hero ok"><div class="muted">${L.next} · ${early ? L.dm(15, mo) : L.dm(lastD, mo)}</div>
+          <div class="big num">${early ? "" : "~"}${fmt(Math.max(0, early ? c.mid_due : c.end_proj))} ${L.som}</div>
+          <div class="muted">${early ? L.h1 : L.h2(lastD) + (c.remaining ? " · " + (c.sched ? L.ifSched : L.proj(c.remaining).toLowerCase()) : "")}</div>
+          ${D.pend ? `<div class="muted">⏳ ${L.pend}: ${fmt(D.pend)} ${L.som}</div>` : ""}</div>`;
   }
-  const mo = +D.m.slice(5, 7) - 1, lastD = new Date(+D.m.slice(0, 4), mo + 1, 0).getDate();
   const pct = Math.min(100, D.norm ? c.credits / D.norm * 100 : 0);
   h += `<div class="card"><h2>${L.shifts} <small>${fmt(D.rate)} ${L.som} ${L.rate}</small></h2>
         <div class="big num">${cr(c.credits)} <span class="muted" style="font-size:16px">${L.of} ${cr(D.norm)} · ${fmt(c.hours)} ${L.hours}</span></div>
         <div class="bar"><i style="width:${pct}%"></i></div>${c.pre ? `<div class="muted">${L.pre(c.pre)}</div>` : ""}</div>`;
   h += `<div class="tiles"><div class="tile"><div class="muted">${L.earned}</div><div class="v">${money(c.earned)}</div></div>
         <div class="tile"><div class="muted">${L.paid}</div><div class="v">${money(c.paid)}</div></div></div>`;
+  const startPaid = (D.pay || []).filter(p => p[1] === "start").reduce((x, p) => x + p[2], 0);
   h += `<div class="card"><h2>${L.pays}</h2>
-        <div class="row"><div class="l">${L.dm(15, mo)}</div><b>${c.mid_paid ? `<span class="badge ok">✔ ${L.midPaid}</span>` : money(c.mid_due)}</b></div>
-        <div class="row"><div class="l">${L.dm(lastD, mo)}<small>${L.now}</small></div><b>${money(Math.max(0, c.end_now))}</b></div>
-        ${c.remaining ? `<div class="row"><div class="l">📈 ${L.proj(c.remaining)}</div><b>~${money(Math.max(0, c.end_proj))}</b></div>` : ""}
+        ${startPaid ? `<div class="row"><div class="l">${L.dm(1, mo)}<small>${L.startPaid}</small></div><span class="badge ok">✔ ${fmt(startPaid)}</span></div>` : ""}
+        ${c.mid_plan || c.mid_paid ? `<div class="row"><div class="l">${L.dm(15, mo)}<small>${L.h1}</small></div><b>${c.mid_paid ? `<span class="badge ok">✔ ${L.given2}</span>` : money(c.mid_due)}</b></div>` : ""}
+        <div class="row"><div class="l">${L.dm(lastD, mo)}<small>${L.h2(lastD)}${c.remaining ? " · " + (c.sched ? L.ifSched : L.proj(c.remaining).toLowerCase()) : ""}</small></div><b>~${money(Math.max(0, c.end_proj))}</b></div>
         ${D.sp ? `<div class="row"><div class="l">${L.dm(1, (mo + 1) % 12)}<small>${L.nextStart}</small></div><b>${money(D.sp)}</b></div>` : ""}
+        ${c.balance >= 1 ? `<div class="row"><div class="l">${L.owed}<small>${L.owedHint}</small></div><b class="num">${fmt(c.balance)}</b></div>` : ""}
         ${c.adj ? `<div class="row"><div class="l">${L.adj}</div><b class="num">${c.adj > 0 ? "+" : "−"}${fmt(Math.abs(c.adj))}</b></div>` : ""}
         ${c.carry >= 1 ? `<div class="row"><div class="l">${L.carryP}</div><b class="num">+${fmt(c.carry)}</b></div>` : ""}
         ${c.carry <= -1 ? `<div class="row"><div class="l">${L.carryM}</div><b class="num">−${fmt(-c.carry)}</b></div>` : ""}
         </div>`;
+  if (D.g) {
+    h += `<div class="card"><h2>${L.sched} <small>${esc(D.g)}</small></h2>
+      ${(D.nx || []).length ? `<div class="row"><div class="l">${L.nx}<small style="font-size:15px;color:var(--text);font-weight:700">${D.nx.map(x => x[0] + "." + pad(x[1])).join(", ")}</small></div></div>` : ""}
+      ${(D.ms || []).length ? `<div class="row"><div class="l" style="color:var(--bad)">❗ ${L.missed(D.ms.length)}<small>${D.ms.map(d => d + "." + D.m.slice(5)).join(", ")}</small></div></div>` : ""}</div>`;
+  }
   h += `<div class="actions"><button class="btn" id="b_req">${L.req}</button></div>`;
   if (D.lb || (D.ln || []).length) {
     h += `<div class="card"><h2>${L.loan} <b class="num" style="color:${D.lb > 0 ? "var(--warn)" : "var(--ok)"}">${fmt(D.lb)} ${L.som}</b></h2>
       <div class="muted">${L.loanHint}</div>${(D.ln || []).map(r =>
         `<div class="row"><div class="l">${L.loanT[r[1] > 0 ? "p" : "m"]}<small>${dt(r[0])}</small></div><b class="num">${r[1] > 0 ? "+" : "−"}${fmt(Math.abs(r[1]))}</b></div>`).join("")}</div>`;
   }
-  h += `<div class="card"><h2>${L.cal} <small>${monthTitle(D.m)}</small></h2><div class="cal" id="cal"></div></div>`;
+  h += `<div class="card"><h2>${L.cal} <small>${monthTitle(D.m)}</small></h2><div class="cal" id="cal"></div>
+        <div class="legend"><span><i class="w"></i>${L.lg.w}</span>${D.g ? `<span><i class="pl"></i>${L.lg.pl}</span><span><i class="miss"></i>${L.lg.miss}</span>` : ""}</div></div>`;
   h += `<div class="card"><h2>${L.given}</h2>${(D.pay || []).length ? D.pay.map(p =>
         `<div class="row"><div class="l">${L.kind[p[1]] || p[1]}<small>${p[0] ? dt(p[0]) : ""}</small></div><b>${money(p[2])}</b></div>`).join("")
         : `<div class="muted">${L.none}</div>`}</div>`;
@@ -300,11 +327,17 @@ function renderWorker() {
 }
 
 function renderCal() {
-  const y = +D.m.slice(0, 4), mo = +D.m.slice(5, 7) - 1;
+  document.getElementById("cal").innerHTML = calHTML(D.m, (D.sh || []).map(x => [x[0], x[1], x[2]]), D.pl || [], D.ms || []);
+}
+// календарь месяца: sh — [начало, конец, ×], pl — дни по графику, ms — пропуски
+function calHTML(m, sh, pl, ms) {
+  const y = +m.slice(0, 4), mo = +m.slice(5, 7) - 1;
   const days = new Date(y, mo + 1, 0).getDate();
   const first = (new Date(y, mo, 1).getDay() + 6) % 7;
   const mark = {};
-  for (const s of D.sh || []) {
+  for (const d of pl) mark[d] = "pl";
+  for (const d of ms) mark[d] = "miss";
+  for (const s of sh) {
     const d = new Date(s[0] * 1000).getDate();
     mark[d] = !s[1] ? "on" : (s[2] >= 1 ? "w" : (s[2] > 0 ? "half" : mark[d] || ""));
   }
@@ -313,7 +346,7 @@ function renderCal() {
   let h = L.days.map(d => `<div class="h">${d}</div>`).join("");
   for (let i = 0; i < first; i++) h += "<div></div>";
   for (let d = 1; d <= days; d++) h += `<div class="d ${mark[d] || ""} ${d === today ? "today" : ""}">${d}</div>`;
-  document.getElementById("cal").innerHTML = h;
+  return h;
 }
 
 // ───────────── заявка на деньги ─────────────
@@ -352,7 +385,7 @@ function owners() {
   WS = D.ws.map(w => ({id: w[0], n: w[1], sc: w[2], pos: w[3], on: w[4], cr: w[5], norm: w[6], earned: w[7], paid: w[8],
     bal: w[9], ds: w[10], h: w[11], ln: w[12], sal: w[13], sp: w[14], hrs: w[15], act: w[16], tg: w[17], ph: w[18],
     pre: w[19], due: w[20], done: w[21], P: w[22], A: w[23], L: w[24], mid: w[25], rem: w[26], proj: w[27],
-    hist: w.length > 28 ? w[28] : 1}));
+    S: w[28] || [], G: w[29] || [0, "", "", 0], MS: w[30] || [], PL: w[31] || [], hist: w.length > 32 ? w[32] : 1}));
 }
 const wk = id => WS.find(w => w.id === id);
 const mname = m => `${TX.ru.month[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
@@ -434,20 +467,20 @@ function go() {
 function homeTab() {
   const ws = WS.filter(w => w.act);
   const onShift = ws.filter(w => w.on);
-  const debt = ws.reduce((a, w) => a + (w.bal < 0 ? -w.bal : 0), 0);
-  const owed = ws.reduce((a, w) => a + (w.bal > 0 ? w.bal : 0), 0);
   const loans = ws.reduce((a, w) => a + w.ln, 0);
   let h = `<div class="tiles">
     <div class="tile"><div class="muted">🟢 На смене</div><div class="v">${onShift.length} из ${ws.length}</div></div>
     <div class="tile wc" data-tab="rq"><div class="muted">💸 Заявки</div><div class="v">${D.rq.length}</div></div>
     <div class="tile"><div class="muted">Заработано</div><div class="v">${money(ws.reduce((a, w) => a + w.earned, 0))}</div></div>
     <div class="tile"><div class="muted">Выдано</div><div class="v">${money(ws.reduce((a, w) => a + w.paid, 0))}</div></div>
-    <div class="tile"><div class="muted">Должны сотрудникам</div><div class="v" style="color:var(--ok)">${money(owed)}</div></div>
-    <div class="tile"><div class="muted">Выдано вперёд / долги</div><div class="v" style="color:var(--bad)">${money(debt)}</div></div></div>`;
+    <div class="tile"><div class="muted">Следующая выплата (всем)</div><div class="v" style="color:var(--ok)">${money(ws.reduce((a, w) => a + nextPay(w).a, 0))}</div></div>
+    <div class="tile"><div class="muted">❗ Пропуски по графику</div><div class="v" style="color:${ws.some(w => w.MS.length) ? "var(--bad)" : "inherit"}">${ws.reduce((a, w) => a + w.MS.length, 0)}</div></div></div>`;
   if (loans) h += `<div class="card"><div class="row" style="border:0;padding:0"><div class="l">🔸 Личные долги<small>отдельно от зарплаты, возвращают сами</small></div><b style="color:var(--warn)">${money(loans)}</b></div></div>`;
   if (D.bp && !queued(x => x.t === "bpre")) h += `<div class="card"><h2>📥 Месяц начат до бота</h2><div class="muted">У ${D.bp} чел. не внесены выплата 1-го, аванс 15-го и половина смен. Бот запишет это без уведомлений.</div>
       <button class="btn" data-act="bpre">Внести всем</button></div>`;
   h += `<div class="card"><h2>🟢 Сейчас на смене</h2>${onShift.length ? onShift.map(w => `<div class="row wc" data-w="${w.id}"><div class="l">${esc(w.n)}<small>${STN[w.sc]} · ${POS[w.pos]} · с ${dt(w.on)}</small></div><b class="num" id="t${w.id}"></b></div>`).join("") : `<div class="muted">Никого нет</div>`}</div>`;
+  h += weekCard();
+  if (!ws.some(w => w.G[0])) h += `<div class="card muted">🗓 Задайте каждому график: «Сотрудники» → сотрудник → «График». Тогда бот будет знать, кто когда работает, и сообщит о пропуске.</div>`;
   return h;
 }
 
@@ -461,8 +494,10 @@ function staffTab() {
     h += `<div class="card wc" data-w="${w.id}"><h2><span>${w.on ? '<span class="dot"></span>' : ""}${esc(w.n)}${w.tg ? "" : ' <small>⏳ не входил</small>'}</span><small>${POS[w.pos]} ›</small></h2>
       <div class="muted">Смены: <b>${cr(w.cr)}</b> из ${cr(w.norm)} · ${fmt(w.h)} ч</div>
       <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="row"><div class="l">${w.bal < 0 ? "Выдано вперёд / долг" : "К выдаче"}</div>
-        <b style="color:${w.bal < 0 ? "var(--bad)" : "var(--ok)"}">${money(Math.abs(w.bal))}</b></div>
+      <div class="muted">🗓 ${schText(w)}${w.MS.length ? ` · <span style="color:var(--bad)">❗ пропусков: ${w.MS.length}</span>` : ""}</div>
+      <div class="row"><div class="l">Следующая выплата<small>${nextPay(w).d}</small></div>
+        <b style="color:var(--ok)">${money(nextPay(w).a)}</b></div>
+      ${w.proj < 0 ? `<div class="row"><div class="l">⚠️ Долг (больше, чем заработает)</div><b style="color:var(--bad)">${money(-w.proj)}</b></div>` : ""}
       ${w.ln ? `<div class="row"><div class="l">🔸 Личный долг</div><b style="color:var(--warn)">${money(w.ln)}</b></div>` : ""}</div>`;
   }
   if (!WS.length) h += `<div class="card muted">Сотрудников пока нет.</div>`;
@@ -508,11 +543,29 @@ function workerPage(w) {
     <div class="row"><div class="l">Смены<small>${w.pre ? `в т.ч. ${cr(w.pre)} до бота` : ""}</small></div><b>${cr(w.cr)} из ${cr(w.norm)}</b></div>
     <div class="row"><div class="l">Заработано (с премиями)</div><b>${money(w.earned)}</b></div>
     <div class="row"><div class="l">Выдано</div><b>${money(w.paid)}</b></div>
-    <div class="row"><div class="l">${w.bal < 0 ? "Выдано вперёд / долг" : "Заработано и не выдано"}${w.bal < 0 && w.ds ? `<small>закроется за ${w.ds} см.</small>` : ""}</div>
-      <b style="color:${w.bal < 0 ? "var(--bad)" : "var(--ok)"}">${money(Math.abs(w.bal))}</b></div>
-    <div class="row"><div class="l">15-го</div><b>${i15 ? '<span class="badge ok">✔ выдан</span>' : money(w.mid)}</b></div>
-    ${w.rem ? `<div class="row"><div class="l">Конец месяца, если отработает ещё ${w.rem}</div><b>~${money(Math.max(0, w.proj))}</b></div>` : ""}
+    <div class="row"><div class="l">1-го</div><b>${w.done[0] || sumK(w, "s") ? `<span class="badge ok">✔ ${fmt(sumK(w, "s"))}</span>` : money(w.sp)}</b></div>
+    <div class="row"><div class="l">15-го<small>за смены 1–15</small></div><b>${i15 ? `<span class="badge ok">✔ ${fmt(sumK(w, "m"))}</span>` : money(w.mid)}</b></div>
+    <div class="row"><div class="l">Конец месяца<small>за смены 16–31${w.rem ? (w.G[0] ? " · если отработает все смены по графику" : ` · если отработает ещё ${w.rem}`) : ""}</small></div><b>~${money(Math.max(0, w.proj))}</b></div>
+    ${w.bal >= 1 ? `<div class="row"><div class="l">Заработано и не выдано</div><b style="color:var(--ok)">${money(w.bal)}</b></div>` : ""}
+    ${w.proj < 0 ? `<div class="row"><div class="l">⚠️ Долг<small>выдано больше, чем заработает за месяц</small></div><b style="color:var(--bad)">${money(-w.proj)}</b></div>` : ""}
     <div class="row"><div class="l">🔸 Личный долг<small>возвращает сам, не из зарплаты</small></div><b style="color:${w.ln ? "var(--warn)" : "inherit"}">${money(w.ln)}</b></div></div>`;
+  const td = new Date().getDate(), curM = D.m === iso(new Date()).slice(0, 7);
+  const upcoming = w.PL.filter(d => !curM || d > td || (d === td && !w.G[3]));
+  h += `<div class="card"><h2>🗓 График</h2>
+    <div class="set" data-wa="sch"><span>График</span><b>${schText(w)} ›</b></div>
+    ${w.G[0] ? `<div class="row"><div class="l">Ближайшие смены<small style="font-size:14px;color:var(--text)">${upcoming.slice(0, 8).map(d => d + "." + D.m.slice(5)).join(", ") || "в этом месяце больше нет"}</small></div></div>` : ""}
+    ${w.MS.length ? `<div class="row"><div class="l" style="color:var(--bad)">❗ Пропущено: ${w.MS.length}<small>${w.MS.map(d => d + "." + D.m.slice(5)).join(", ")} — не оплачиваются</small></div></div>` : ""}
+    ${w.G[0] ? `<div class="set" data-wa="day"><span>Выходной / замена на один день</span><b>›</b></div>` : ""}
+    <div class="cal" style="margin-top:8px">${calHTML(D.m, w.S.filter(x => x[4] !== 2).map(x => [x[1], x[2], x[3]]), w.PL, w.MS)}</div>
+    <div class="legend"><span><i class="w"></i>отработано</span><span><i class="pl"></i>по графику</span><span><i class="miss"></i>пропуск</span></div></div>`;
+  if (w.hist) {
+    h += `<div class="card"><h2>🕒 Смены за месяц <small>нажмите, чтобы исправить</small></h2>${w.S.length ? w.S.map(x => {
+      const q = queued(y => y.t === "sh" && y.id === x[0]);
+      const hrs = x[2] ? Math.round((x[2] - x[1]) / 3600) + " ч" : "";
+      return `<div class="row wc ${q || x[4] === 2 ? "pending" : ""}" data-sh="${x[0]}"><div class="l">${dt(x[1])}${x[2] ? " → " + dt(x[2]) : ""}<small>${[hrs, SHST[x[4]]].filter(Boolean).join(" · ")}</small></div><b>${q ? "⏳" : "×" + cr(x[3])}</b></div>`;
+    }).join("") : `<div class="muted">Смен пока нет</div>`}
+    <button class="btn line" data-wa="ash">➕ Добавить смену (забыл отметиться)</button></div>`;
+  }
   h += `<div class="card"><h2>💰 Деньги</h2><div class="grid">
     <button class="btn green" data-wa="give">💵 Выдать деньги</button>
     <button class="btn" data-wa="bonus">🎁 Премия</button>
@@ -520,7 +573,7 @@ function workerPage(w) {
     <button class="btn" data-wa="debt">➖ Долг из зарплаты</button>
     <button class="btn warn" data-wa="loan">🔸 Дал в личный долг</button>
     <button class="btn green" data-wa="ret">✅ Вернул личный долг</button></div></div>`;
-  const S = [["salary", "💼 Оклад", money(w.sal)], ["norm", "📅 Норма смен", cr(w.norm)], ["start_pay", "🟢 Выплата 1-го", money(w.sp)],
+  const S = [["salary", "💼 Оклад", money(w.sal)], ["norm", "📅 Норма смен", cr(w.norm) + (w.G[0] ? " (по графику)" : "")], ["start_pay", "🟢 Выплата 1-го", money(w.sp)],
     ["station", "⛽ АЗС", STN[w.sc]], ["position", "👔 Должность", POS[w.pos]], ["hours", "🕒 Длина смены", w.hrs + " ч"], ["name", "✏️ Имя", esc(w.n)]];
   h += `<div class="card"><h2>⚙️ Настройки</h2>${S.map(s => `<div class="set" data-set="${s[0]}"><span>${s[1]}</span><b>${s[2]} ›</b></div>`).join("")}
     <div class="set" data-wa="act"><span>${w.act ? "🚫 Отключить доступ" : "✅ Включить доступ"}</span><b>›</b></div></div>`;
@@ -544,6 +597,33 @@ function workerPage(w) {
   return h;
 }
 const sumK = (w, k) => w.P.filter(p => p[2] === k).reduce((a, p) => a + p[3], 0);
+const SCH = {0: "без графика", 1: "каждый день", 2: "сутки через сутки", 3: "сутки через двое", 4: "сутки через трое"};
+const WDS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const dLab = (d, i) => `${i === 0 ? "Сегодня, " : i === 1 ? "Завтра, " : ""}${WDS[(d.getDay() + 6) % 7]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}`;
+const schText = w => w.G[0] ? SCH[w.G[0]] + (w.G[0] === 1 && w.G[2] ? ", выходной: " + [...w.G[2]].map(c => WDS[+c]).join(", ") : "") : "не задан";
+const nextPay = w => (!w.done[1] && new Date().getDate() <= 15) ? {d: "15-го", a: w.mid} : {d: "в конце месяца", a: Math.max(0, w.proj)};
+const SHST = ["", "🟢 идёт", "🗑 удалена"];
+function schedForm(w, cb) {
+  const t0 = new Date();
+  const days = [...Array(10)].map((_, i) => addD(t0, i - 3));
+  form(`🗓 График — ${w ? w.n : "новый сотрудник"}`, [
+    {type: "select", label: "График", value: String(w ? w.G[0] : 3), options: Object.entries(SCH)},
+    {type: "select", label: "Ближайший (или последний) рабочий день", value: iso(t0), options: days.map(d => [iso(d), dLab(d, Math.round((d - t0) / 864e5))])},
+    {type: "select", label: "Выходной день недели (только для «каждый день»)", value: w && w.G[2] ? w.G[2] : "", options: [["", "без выходного"], ...WDS.map((x, i) => [String(i), x])]}],
+    ([e, d, off]) => cb(+e, d, off), "Бот сам посчитает норму смен (рабочих дней в месяце) и стоимость смены.");
+}
+function weekCard() {
+  if (!(D.wk || []).some(d => d[1].length)) return "";
+  const t0 = new Date();
+  return `<div class="card"><h2>🗓 График на неделю</h2>${D.wk.map((d, i) => {
+    const dt0 = new Date(d[0] + "T12:00:00");
+    const names = d[1].map(id => { const w = wk(id); if (!w) return "";
+      const st = i === 0 ? (w.on || w.G[3] ? "✅ " : "⏳ ") : ""; return st + esc(w.n); }).filter(Boolean);
+    return `<div class="row"><div class="l"><b>${dLab(dt0, i)}</b><div class="names">${names.join(", ") || '<span class="muted">никого</span>'}</div></div></div>`;
+  }).join("")}<div class="muted">✅ — смену начал · ⏳ — ещё не начал</div></div>`;
+}
 
 function workerAction(w, a) {
   const nm = w.n;
@@ -567,6 +647,24 @@ function workerAction(w, a) {
       "Записывается без уведомления сотруднику.");
   }
   if (a === "hist") send({a: "hist", w: w.id});
+  if (a === "sch") schedForm(w, (e, d, off) => queue(`🗓 ${esc(nm)}: ${SCH[e]}${e ? " с " + d.slice(8) + "." + d.slice(5, 7) : ""}`, {t: "sch", w: w.id, e, d, off}));
+  if (a === "day") {
+    const t0 = new Date(), first = new Date(t0.getFullYear(), t0.getMonth(), 1);
+    const days = [...Array(Math.round((t0 - first) / 864e5) + 15)].map((_, i) => addD(first, i));
+    form(`🗓 Один день — ${nm}`, [
+      {type: "select", label: "День", value: iso(t0), options: days.map(d => [iso(d), dLab(d, Math.round((d - t0) / 864e5))])},
+      {type: "select", label: "Что в этот день", value: "0", options: [["0", "Выходной (смена не нужна)"], ["1", "Рабочий день (выходит на замену)"], ["-1", "Как по графику"]]}],
+      ([d, on]) => queue(`🗓 ${esc(nm)}: ${d.slice(8)}.${d.slice(5, 7)} — ${on === "0" ? "выходной" : on === "1" ? "рабочий" : "по графику"}`, {t: "day", w: w.id, d, on: +on}),
+      "Влияет на график и напоминания. Деньги платятся за отработанные смены.");
+  }
+  if (a === "ash") {
+    const t0 = new Date(), first = new Date(t0.getFullYear(), t0.getMonth(), 1);
+    const days = [...Array(t0.getDate())].map((_, i) => addD(first, i)).reverse();
+    form(`➕ Смена — ${nm}`, [
+      {type: "select", label: "День", value: iso(t0), options: days.map(d => [iso(d), dLab(d, Math.round((d - t0) / 864e5))])},
+      {type: "select", label: "Засчитать", value: "1", options: [["1", "×1 полная смена"], ["0.5", "×0.5 половина"]]}],
+      ([d, v]) => queue(`➕ ${esc(nm)}: смена ${d.slice(8)}.${d.slice(5, 7)} ×${cr(+v)}`, {t: "ash", w: w.id, d, v: +v}));
+  }
 }
 
 function setField(w, f) {
@@ -588,26 +686,28 @@ function addWorker() {
     {type: "select", label: "АЗС", value: "lukoil", options: Object.entries(STN)},
     {type: "select", label: "Должность", value: "operator", options: Object.entries(POS)},
     {type: "money", label: "Оклад", value: 4000000, chips: [4000000, 5000000]},
-    {type: "num", label: "Норма смен (пусто — по должности: 10 / 15 / 26)"}],
-    ([ph, nm, st, pos, sal, norm]) => {
+    {type: "num", label: "Норма смен (пусто — по графику или по должности)"},
+    {type: "select", label: "График", value: "3", options: Object.entries(SCH)},
+    {type: "select", label: "Ближайший рабочий день", value: iso(new Date()), options: [...Array(7)].map((_, i) => [iso(addD(new Date(), i)), dLab(addD(new Date(), i), i)])}],
+    ([ph, nm, st, pos, sal, norm, e, d]) => {
       const digits = ph.replace(/\D/g, "");
       if (digits.length < 9) return "Введите телефон";
       if (!nm) return "Введите имя";
       if (!(sal > 0)) return "Введите оклад";
       norm = norm || POSN[pos];
       if (!(norm > 0 && norm <= 31)) return "Норма от 1 до 31";
-      queue(`➕ ${esc(nm)} · ${STN[st]} · ${POS[pos]} · ${fmt(sal)}`, {t: "add", ph, nm, st, pos, sal, norm});
+      queue(`➕ ${esc(nm)} · ${STN[st]} · ${POS[pos]} · ${fmt(sal)} · ${SCH[+e]}`, {t: "add", ph, nm, st, pos, sal, norm, e: +e, d});
     }, "После сохранения отправьте ему ссылку на бота.");
 }
 
 function renderOwner() {
   document.getElementById("title").textContent = "📊 Панель руководителя";
   document.getElementById("sub").textContent = monthTitle(D.m);
-  if (D.v !== 2) { app.innerHTML = `<div class="card">Панель обновилась. Нажмите «🔄 Обновить» внизу.</div>`; return; }
+  if (D.v !== 3) { app.innerHTML = `<div class="card">Панель обновилась. Нажмите «🔄 Обновить» внизу.</div>`; return; }
   owners();
   if (tg) tg.BackButton.onClick(() => { CUR = null; go(); window.scrollTo(0, 0); });
   app.onclick = e => {
-    const el = e.target.closest("[data-tab],[data-w],[data-act],[data-pay],[data-ok],[data-no],[data-amt],[data-wa],[data-set],[data-del]");
+    const el = e.target.closest("[data-tab],[data-w],[data-act],[data-pay],[data-ok],[data-no],[data-amt],[data-wa],[data-set],[data-del],[data-sh]");
     if (!el) return;
     const ds = el.dataset;
     if (ds.tab) { TAB = ds.tab; go(); return; }
@@ -626,6 +726,15 @@ function renderOwner() {
       const w = wk(CUR);
       if (ds.wa) workerAction(w, ds.wa);
       if (ds.set) setField(w, ds.set);
+      if (ds.sh) {
+        const x = w.S.find(y => y[0] === +ds.sh);
+        const ops = x[4] === 2 ? [["r", "♻️ Восстановить"]] : [["c1", "×1 — засчитать полностью"], ["c0.5", "×0.5 — половина"], ["c0", "×0 — не засчитывать"],
+          ...(x[4] === 1 ? [["x", "⏹ Закрыть сейчас"]] : []), ["d", "🗑 Удалить смену"]];
+        form(`🕒 Смена ${dt(x[1])} — ${w.n}`, [{type: "select", label: "Что сделать", value: ops[0][0], options: ops}], ([op]) => {
+          const o = op[0], v = o === "c" ? +op.slice(1) : undefined;
+          queue(`🕒 ${esc(w.n)} ${dt(x[1])}: ${ops.find(p => p[0] === op)[1]}`, {t: "sh", id: x[0], op: o, v});
+        });
+      }
       if (ds.del) { const [k, id] = ds.del.split(":"); ask("Удалить запись «" + ds.dl + "»?", () => queue(`🗑 ${esc(w.n)}: ${esc(ds.dl)}`, {t: "del", w: w.id, typ: k, id: +id})); }
     }
   };
@@ -634,7 +743,13 @@ function renderOwner() {
 
 // ───────────── запуск ─────────────
 
-if (!D) {
+(async () => {
+D = await readData();
+L = TX[(D && D.l) === "uz" ? "uz" : "ru"];
+if (D && D.r === "x") {
+  document.getElementById("title").textContent = "📊 Панель руководителя";
+  app.innerHTML = `<div class="card">Не удалось открыть панель на этом устройстве. Обновите Telegram до последней версии и нажмите «📊 Панель» ещё раз.</div>`;
+} else if (!D) {
   document.getElementById("title").textContent = "⛽ " + TX.ru.cab;
   app.innerHTML = `<div class="card">${TX.ru.noData}<br>${TX.uz.noData}</div>`;
 } else {
@@ -645,6 +760,7 @@ if (!D) {
   rb.onclick = () => send({a: "refresh"});
   if (tg) tg.setHeaderColor(getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#d6001c");
 }
+})();
 </script>
 </body>
 </html>
