@@ -576,7 +576,8 @@ function workerPage(w) {
   const S = [["salary", "💼 Оклад", money(w.sal)], ["norm", "📅 Норма смен", cr(w.norm) + (w.G[0] ? " (по графику)" : "")], ["start_pay", "🟢 Выплата 1-го", money(w.sp)],
     ["station", "⛽ АЗС", STN[w.sc]], ["position", "👔 Должность", POS[w.pos]], ["hours", "🕒 Длина смены", w.hrs + " ч"], ["name", "✏️ Имя", esc(w.n)]];
   h += `<div class="card"><h2>⚙️ Настройки</h2>${S.map(s => `<div class="set" data-set="${s[0]}"><span>${s[1]}</span><b>${s[2]} ›</b></div>`).join("")}
-    <div class="set" data-wa="act"><span>${w.act ? "🚫 Отключить доступ" : "✅ Включить доступ"}</span><b>›</b></div></div>`;
+    <div class="set" data-wa="act"><span>${w.act ? "🚫 Отключить доступ" : "✅ Включить доступ"}</span><b>›</b></div>
+    <div class="set" data-wa="rm"><span style="color:var(--bad)">🗑 Удалить сотрудника</span><b>›</b></div></div>`;
   h += `<div class="card"><h2>📥 До запуска бота <small>${mname(D.m)}</small></h2>
     <div class="set" data-wa="pre"><span>Отработано без бота</span><b>${cr(w.pre)} смен ›</b></div>
     <div class="set" data-wa="ps"><span>Выдано 1-го</span><b>${money(sumK(w, "s"))} ›</b></div>
@@ -637,6 +638,8 @@ function workerAction(w, a) {
     ([v, n]) => v > 0 ? queue(`🔸 ${esc(nm)} взял в долг ${fmt(v)}`, {t: "loan", w: w.id, amt: v, n}) : "Введите сумму", "Из зарплаты не вычитается — возвращает сам.");
   if (a === "ret") form(`✅ Вернул личный долг — ${nm}`, [MONEY(`Сколько вернул (должен ${fmt(w.ln)})`, w.ln ? [w.ln] : null), NOTE],
     ([v, n]) => !(v > 0) ? "Введите сумму" : v > w.ln ? "Больше, чем он должен" : queue(`✅ ${esc(nm)} вернул ${fmt(v)}`, {t: "loan", w: w.id, amt: -v, n}));
+  if (a === "rm") ask(`Удалить ${nm} навсегда? Удалятся карточка, смены, выплаты, заявки, долги и график — вернуть нельзя. Если нужна история денег, лучше «Отключить доступ».`,
+    () => { queue(`🗑 удалить ${esc(nm)} навсегда`, {t: "rm", w: w.id}); CUR = null; go(); });
   if (a === "act") queue(`${w.act ? "🚫 отключить" : "✅ включить"} ${esc(nm)}`, {t: "act", w: w.id, on: w.act ? 0 : 1});
   if (a === "pre") form(`📅 Отработано без бота — ${nm}`, [{type: "num", label: `Смен (половина нормы = ${cr(w.norm / 2)})`, value: w.pre}],
     ([v]) => v >= 0 && v <= 31 ? queue(`📅 ${esc(nm)}: до бота ${cr(v)} смен`, {t: "pre", w: w.id, cr: v}) : "От 0 до 31");
