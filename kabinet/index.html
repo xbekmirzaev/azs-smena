@@ -423,7 +423,7 @@ function form(title, fields, onOk, hint) {
     const lab = f.label ? `<label>${f.label}</label>` : "";
     if (f.type === "select") return lab + `<select id="ff${i}">${f.options.map(o => `<option value="${o[0]}" ${o[0] === f.value ? "selected" : ""}>${o[1]}</option>`).join("")}</select>`;
     const v = f.value === undefined || f.value === null ? "" : (f.type === "money" ? fmt(f.value) : f.value);
-    return lab + `<input id="ff${i}" ${f.type === "money" || f.type === "num" ? 'inputmode="decimal"' : f.type === "tel" ? 'inputmode="tel"' : ""} value="${esc(v)}" placeholder="${esc(f.ph || "")}" autocomplete="off">`
+    return lab + `<input id="ff${i}" ${f.type === "time" ? 'type="time"' : ""} ${f.type === "money" || f.type === "num" ? 'inputmode="decimal"' : f.type === "tel" ? 'inputmode="tel"' : ""} value="${esc(v)}" placeholder="${esc(f.ph || "")}" autocomplete="off">`
       + (f.chips ? `<div class="chips">${f.chips.map(c => `<button data-f="${i}" data-v="${c}">${fmt(c)}</button>`).join("")}</div>` : "");
   }).join("");
   fields.forEach((f, i) => {
@@ -539,7 +539,9 @@ function workerPage(w) {
   const i15 = w.done[1];
   let h = `<div class="card"><h2><span>${w.on ? '<span class="dot"></span>' : ""}${esc(w.n)}</span><small>${w.act ? "" : "🚫 отключён"}</small></h2>
     <div class="muted">${STN[w.sc]} · ${POS[w.pos]} · ${w.ph ? esc(w.ph) + " · " : ""}${w.tg ? "вошёл в бота" : "⏳ ещё не входил"}</div>
-    ${w.on ? `<div class="row"><div class="l">🟢 На смене с ${dt(w.on)}</div><b class="num" id="t${w.id}"></b></div>` : ""}
+    ${w.on ? `<div class="row"><div class="l">🟢 На смене с ${dt(w.on)}</div><b class="num" id="t${w.id}"></b></div>
+      ${queued(y => y.t === "sh" && y.op === "x" && y.w === w.id) ? `<div class="muted">⏳ Закрытие смены ждёт сохранения</div>`
+        : `<button class="btn warn" data-wa="cls">⏹ Закрыть смену за него (указать, когда ушёл)</button>`}` : ""}
     <div class="row"><div class="l">Смены<small>${w.pre ? `в т.ч. ${cr(w.pre)} до бота` : ""}</small></div><b>${cr(w.cr)} из ${cr(w.norm)}</b></div>
     <div class="row"><div class="l">Заработано (с премиями)</div><b>${money(w.earned)}</b></div>
     <div class="row"><div class="l">Выдано</div><b>${money(w.paid)}</b></div>
@@ -660,6 +662,10 @@ function workerAction(w, a) {
       ([d, on]) => queue(`🗓 ${esc(nm)}: ${d.slice(8)}.${d.slice(5, 7)} — ${on === "0" ? "выходной" : on === "1" ? "рабочий" : "по графику"}`, {t: "day", w: w.id, d, on: +on}),
       "Влияет на график и напоминания. Деньги платятся за отработанные смены.");
   }
+  if (a === "cls" && w.on) {
+    const x = w.S.find(y => y[4] === 1);
+    leaveForm(w, x ? x[0] : 0, w.on, 0);
+  }
   if (a === "ash") {
     const t0 = new Date(), first = new Date(t0.getFullYear(), t0.getMonth(), 1);
     const days = [...Array(t0.getDate())].map((_, i) => addD(first, i)).reverse();
@@ -668,6 +674,28 @@ function workerAction(w, a) {
       {type: "select", label: "Засчитать", value: "1", options: [["1", "×1 полная смена"], ["0.5", "×0.5 половина"]]}],
       ([d, v]) => queue(`➕ ${esc(nm)}: смена ${d.slice(8)}.${d.slice(5, 7)} ×${cr(+v)}`, {t: "ash", w: w.id, d, v: +v}));
   }
+}
+
+// закрыть смену за сотрудника / исправить время ухода: день + время
+function leaveForm(w, sid, start, end) {
+  const t0 = new Date(), s0 = new Date(start * 1000), cur = end ? new Date(end * 1000) : t0;
+  const days = [];
+  for (let d = new Date(s0.getFullYear(), s0.getMonth(), s0.getDate()); d <= t0 && days.length < 4; d = addD(d, 1)) days.push(d);
+  const lab = d => { const i = Math.round((new Date(t0.getFullYear(), t0.getMonth(), t0.getDate()) - d) / 864e5);
+    return `${i === 0 ? "Сегодня, " : i === 1 ? "Вчера, " : ""}${WDS[(d.getDay() + 6) % 7]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}`; };
+  form(end ? `🕒 Время ухода — ${w.n}` : `⏹ Закрыть смену — ${w.n}`, [
+    {type: "select", label: "День ухода", value: iso(cur), options: days.reverse().map(d => [iso(d), lab(d)])},
+    {type: "time", label: "Во сколько ушёл", value: `${pad(cur.getHours())}:${pad(cur.getMinutes())}`}],
+    ([d, tm]) => {
+      const m = /^(\d{1,2})[:.](\d{2})$/.exec(tm);
+      if (!m || +m[1] > 23 || +m[2] > 59) return "Укажите время, например 08:30";
+      const e = Math.floor(new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8), +m[1], +m[2]) / 1000);
+      if (e <= start) return `Смена началась ${dt(start)} — уход должен быть позже`;
+      if (e > Date.now() / 1000 + 300) return "Это время ещё не наступило";
+      if (e - start > 72 * 3600) return "Смена не может быть длиннее 72 часов";
+      const hrs = Math.round((e - start) / 360) / 10;
+      queue(`⏹ ${esc(w.n)}: смена с ${dt(start)} — ушёл ${dt(e)} (${hrs} ч)`, {t: "sh", id: sid || undefined, w: w.id, op: "x", v: e});
+    }, `Смена началась ${dt(start)}. Сотруднику придёт сообщение, что смену закрыли вы.`);
 }
 
 function setField(w, f) {
@@ -732,8 +760,9 @@ function renderOwner() {
       if (ds.sh) {
         const x = w.S.find(y => y[0] === +ds.sh);
         const ops = x[4] === 2 ? [["r", "♻️ Восстановить"]] : [["c1", "×1 — засчитать полностью"], ["c0.5", "×0.5 — половина"], ["c0", "×0 — не засчитывать"],
-          ...(x[4] === 1 ? [["x", "⏹ Закрыть сейчас"]] : []), ["d", "🗑 Удалить смену"]];
+          ...(x[4] === 1 ? [["x", "⏹ Закрыть (указать время ухода)"]] : [["x", "🕒 Изменить время ухода"]]), ["d", "🗑 Удалить смену"]];
         form(`🕒 Смена ${dt(x[1])} — ${w.n}`, [{type: "select", label: "Что сделать", value: ops[0][0], options: ops}], ([op]) => {
+          if (op === "x") { setTimeout(() => leaveForm(w, x[0], x[1], x[2]), 50); return; }
           const o = op[0], v = o === "c" ? +op.slice(1) : undefined;
           queue(`🕒 ${esc(w.n)} ${dt(x[1])}: ${ops.find(p => p[0] === op)[1]}`, {t: "sh", id: x[0], op: o, v});
         });
