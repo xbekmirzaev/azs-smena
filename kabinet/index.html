@@ -70,6 +70,7 @@ header .sub{opacity:.9;font-size:13px;margin-top:3px}
 .mnav button{border:0;border-radius:10px;background:var(--line);color:var(--text);font-size:16px;padding:7px 14px;cursor:pointer}
 .mnav button:disabled{opacity:.3}
 .st .row b{white-space:nowrap;font-variant-numeric:tabular-nums} .st .minus{color:var(--bad)} .st .plus{color:var(--ok)}
+.row .minus{color:var(--bad)}
 .st .sum{border-top:2px solid var(--text);border-bottom:0;font-weight:700} .st .fin b{font-size:21px;color:var(--ok)}
 .days button{min-width:62px} .chips.days button.on{background:var(--accent);color:#fff}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--hint);margin-top:8px}
@@ -569,6 +570,7 @@ function staffTab() {
       <div class="muted">Смены: <b>${cr(w.cr)}</b> из ${cr(w.norm)} · ${fmt(w.h)} ч</div>
       <div class="bar"><i style="width:${pct}%"></i></div>
       <div class="muted">🗓 ${schText(w)}${w.MS.length ? ` · <span style="color:var(--bad)">❗ пропусков: ${w.MS.length}</span>` : ""}</div>
+      ${w.Z ? `<div class="row"><div class="l">Зарплата за месяц${liveZ(w)[2] >= 1 ? `<small>${money(w.sal)} − ${money(liveZ(w)[2])} за выходные и пропуски</small>` : ""}</div><b>${money(monthPay(w, liveZ(w)))}</b></div>` : ""}
       <div class="row"><div class="l">Следующая выплата<small>${nextPay(w).d}</small></div>
         <b style="color:var(--ok)">${money(nextPay(w).a)}</b></div>
       ${w.proj < 0 ? `<div class="row"><div class="l">⚠️ Долг (больше, чем заработает)</div><b style="color:var(--bad)">${money(-w.proj)}</b></div>` : ""}
@@ -616,21 +618,55 @@ function rqTab() {
   }).join("")}</div>`;
 }
 
+// расчёт месяца с учётом ещё не сохранённых отметок: выходные вычитаются сразу после нажатия
+function liveZ(w) {
+  const Z = w.Z; if (!Z) return null;
+  const m = D.m, t = new Date();
+  if (Z[0] !== m || iso(t).slice(0, 7) !== m || !w.norm || !queued(x => x.w === w.id && (x.t === "day" || x.t === "ash"))) return Z;
+  const T = t.getDate(), {on} = dayMarks(w, m), base = basePlan(w, m), add = {};
+  for (const y of Q) if (y.x.t === "ash" && y.x.w === w.id && y.x.d.slice(0, 7) === m) add[+y.x.d.slice(8)] = y.x.v;
+  const open = w.on && iso(new Date(w.on * 1000)).slice(0, 7) === m ? 1 : 0;
+  const have = w.cr + Object.values(add).reduce((a, b) => a + b, 0) + open;
+  let rem = 0;
+  for (let d = T; d <= lastDay(m); d++)
+    if (on[d] !== 0 && !(d === T && (w.G[3] || add[d])) && (!w.G[0] || base.includes(d) || on[d] === 1)) rem++;
+  if (!w.G[0]) rem = Math.min(rem, Math.max(0, Math.ceil(w.norm - have)));
+  const n = w.norm - have - rem, cut = Math.max(0, n) * w.sal / w.norm, z = [...Z];
+  const offs = Object.keys(on).filter(d => on[d] === 0 && (!w.G[0] || base.includes(+d))).map(Number).sort((a, b) => a - b);
+  z[1] = n; z[2] = cut; z[3] = rem + open; z[4] = offs; z[5] = Z[5].filter(d => !add[d] && !offs.includes(d)); z[10] = Z[10] + Z[2] - cut;
+  return z;
+}
+const monthPay = (w, Z) => w.sal - Z[2] + Z[7];   // оклад − выходные и пропуски ± премии
+// верх карточки: оклад, минус выходные, итог за месяц, выдано, осталось
+function topSum(w, Z) {
+  if (!Z) return `<div class="row"><div class="l">Заработано (с премиями)</div><b>${money(w.earned)}</b></div>
+    <div class="row"><div class="l">Выдано</div><b>${money(w.paid)}</b></div>`;
+  const mm = Z[0].slice(5), dd = a => a.map(d => d + "." + mm).join(", "), offs = Z[4], miss = Z[5].filter(d => !offs.includes(d));
+  const cnt = [offs.length ? `🏖 Выходные: ${offs.length}` : "", miss.length ? `❗ ${w.G[0] ? "Пропуски" : "Без смены"}: ${miss.length}` : ""].filter(Boolean).join(" · ");
+  const sub = [dd([...offs, ...miss].sort((a, b) => a - b)), w.fr && offs.length ? `${w.fr} в месяц положено без вычета` : ""].filter(Boolean).join("<br>");
+  const left = Z[10] + Z[9];
+  return `<div class="row"><div class="l">Оклад</div><b>${money(w.sal)}</b></div>
+    ${cnt || Z[2] >= 1 ? `<div class="row"><div class="l">${cnt || "Не хватает смен: " + cr(Z[1])}${sub ? `<small>${sub}</small>` : ""}</div><b class="${Z[2] >= 1 ? "minus" : ""}">${Z[2] >= 1 ? "−" + money(Z[2]) : "без вычета"}</b></div>` : ""}
+    ${Z[7] ? `<div class="row"><div class="l">${Z[7] > 0 ? "🎁 Премии" : "⚠️ Штрафы"}</div><b class="${Z[7] < 0 ? "minus" : ""}">${Z[7] < 0 ? "−" : ""}${money(Math.abs(Z[7]))}</b></div>` : ""}
+    <div class="row"><div class="l"><b>Зарплата за месяц</b>${Z[3] ? `<small>если выйдет ещё ${cr(Z[3])} ${pl(Z[3], "раз", "раза", "раз")}</small>` : ""}</div><b style="font-size:20px">${money(monthPay(w, Z))}</b></div>
+    ${Math.abs(Z[8]) >= 1 ? `<div class="row"><div class="l">${Z[8] > 0 ? "Остаток с прошлого месяца" : "Долг с прошлого месяца"}</div><b>${Z[8] < 0 ? "−" : ""}${money(Math.abs(Z[8]))}</b></div>` : ""}
+    <div class="row"><div class="l">Уже выдано</div><b class="minus">−${money(w.paid)}</b></div>
+    <div class="row"><div class="l"><b>${left < -0.5 ? "⚠️ Должен вам" : "Осталось отдать"}</b></div><b style="font-size:20px;color:var(--${left < -0.5 ? "bad" : "ok"})">${money(Math.abs(left))}</b></div>`;
+}
+
 function workerPage(w) {
+  const Z = liveZ(w);
   let h = `<div class="card"><h2><span>${w.on ? '<span class="dot"></span>' : ""}${esc(w.n)}</span><small>${w.act ? "" : "🚫 отключён"}</small></h2>
     <div class="muted">${STN[w.sc]} · ${POS[w.pos]} · ${w.ph ? esc(w.ph) + " · " : ""}${w.tg ? "вошёл в бота" : "⏳ ещё не входил"}</div>
     ${w.on ? `<div class="row"><div class="l">🟢 На смене с ${dt(w.on)}</div><b class="num" id="t${w.id}"></b></div>
       ${queued(y => y.t === "sh" && y.op === "x" && y.w === w.id) ? `<div class="muted">⏳ Закрытие смены ждёт сохранения</div>`
         : `<button class="btn warn" data-wa="cls">⏹ Закрыть смену за него (указать, когда ушёл)</button>`}` : ""}
     <div class="row"><div class="l">Смены<small>${w.pre ? `в т.ч. ${cr(w.pre)} до бота` : ""}</small></div><b>${cr(w.cr)} из ${cr(w.norm)}</b></div>
-    <div class="row"><div class="l">Заработано (с премиями)</div><b>${money(w.earned)}</b></div>
-    <div class="row"><div class="l">Выдано</div><b>${money(w.paid)}</b></div>
-    ${w.bal >= 1 ? `<div class="row"><div class="l">Заработано и не выдано</div><b style="color:var(--ok)">${money(w.bal)}</b></div>` : ""}
-    ${w.proj < 0 ? `<div class="row"><div class="l">⚠️ Долг<small>выдано больше, чем заработает за месяц</small></div><b style="color:var(--bad)">${money(-w.proj)}</b></div>` : ""}
+    ${topSum(w, Z)}
     <div class="row"><div class="l">🔸 Личный долг<small>возвращает сам, не из зарплаты</small></div><b style="color:${w.ln ? "var(--warn)" : "inherit"}">${money(w.ln)}</b></div></div>`;
-  h += payCard(w);
+  h += payCard(Z ? {...w, proj: Z[10], rem: Z[3]} : w);
   if (w.ZP) h += settleCard(w, w.ZP);
-  h += settleCard(w, w.Z);
+  h += settleCard(w, Z);
   const td = new Date().getDate(), curM = D.m === iso(new Date()).slice(0, 7);
   const upcoming = w.PL.filter(d => !curM || d > td || (d === td && !w.G[3]));
   h += `<div class="card"><h2>🗓 График</h2>
