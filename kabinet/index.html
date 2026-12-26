@@ -185,7 +185,7 @@ const TX = {
     cab: "Мой кабинет", month: ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"],
     on: "Вы на смене", since: "с", start: "▶️ Начать смену", end: "⏹ Завершить смену",
     req: "💸 Запросить деньги", owed: "Заработано и ещё не выдано", debt: "Выдано больше, чем заработано",
-    debtN: n => `Чтобы закрыть, отработайте ещё ${n} ${pl(n, "смену", "смены", "смен")}`,
+    debtNx: "За этот месяц рассчитались. Вычтется из зарплаты следующего месяца", debtN: n => `Чтобы закрыть, отработайте ещё ${n} ${pl(n, "смену", "смены", "смен")}`,
     owedHint: "Можно попросить через «Запросить деньги»",
     ahead: "Выдано вперёд — аванс ещё не отработан", aheadN: n => `Закроется за ${n} ${pl(n, "смену", "смены", "смен")}`,
     shifts: "Смены", of: "из", hours: "ч", earned: "Заработано", paid: "Выдано", rate: "за смену",
@@ -214,7 +214,7 @@ const TX = {
     cab: "Mening kabinetim", month: ["Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentabr","Oktabr","Noyabr","Dekabr"],
     on: "Siz smenadasiz", since: "dan beri", start: "▶️ Smenani boshlash", end: "⏹ Smenani yakunlash",
     req: "💸 Pul so'rash", owed: "Ishlab topilgan, hali berilmagan", debt: "Ishlab topilganidan ko'p berilgan",
-    debtN: n => `Yopish uchun yana ${n} smena ishlang`,
+    debtNx: "Bu oy uchun hisob-kitob qilingan. Keyingi oy maoshidan ushlanadi", debtN: n => `Yopish uchun yana ${n} smena ishlang`,
     owedHint: "«Pul so'rash» orqali so'rashingiz mumkin",
     ahead: "Oldindan berilgan — avans hali ishlanmagan", aheadN: n => `${n} smenada yopiladi`,
     shifts: "Smenalar", of: "/", hours: "soat", earned: "Ishlab topilgan", paid: "Berilgan", rate: "smena uchun",
@@ -303,8 +303,8 @@ function renderWorker() {
   const mo = +D.m.slice(5, 7) - 1, lastD = new Date(+D.m.slice(0, 4), mo + 1, 0).getDate();
   const early = !c.mid_paid && c.mid_plan && new Date().getDate() <= 15;
   if (c.debt >= 1) {
-    h += `<div class="card hero bad"><div class="muted">${L.debt}</div><div class="big num">${fmt(c.debt)} ${L.som}</div>
-          <div>${L.debtN(c.debt_shifts)}</div></div>`;
+    h += `<div class="card hero bad"><div class="muted">${D.ep ? L.debtNx : L.debt}</div><div class="big num">${fmt(c.debt)} ${L.som}</div>
+          ${D.ep ? "" : `<div>${L.debtN(c.debt_shifts)}</div>`}</div>`;
   } else {
     h += `<div class="card hero ok"><div class="muted">${L.next} · ${early ? L.dm(15, mo) : L.dm(lastD, mo)}</div>
           <div class="big num">${early ? "" : "~"}${fmt(Math.max(0, early ? c.mid_due : c.end_proj))} ${L.som}</div>
@@ -461,7 +461,7 @@ function owners() {
     bal: w[9], ds: w[10], h: w[11], ln: w[12], sal: w[13], sp: w[14], hrs: w[15], act: w[16], tg: w[17], ph: w[18],
     pre: w[19], due: w[20], done: w[21], P: w[22], A: w[23], L: w[24], mid: w[25], rem: w[26], proj: w[27],
     S: w[28] || [], G: w[29] || [0, "", "", 0], MS: w[30] || [], PL: w[31] || [], hist: w.length > 32 ? w[32] : 1,
-    X: w[33] || [], Z: w[34] || null, ZP: w[35] || null, fr: w[36] || 0}));
+    X: w[33] || [], Z: w[34] || null, ZP: w[35] || null, fr: w[36] || 0, E: w[37] || [0, 0, 0, 0]}));
   D.of = D.of || [];
 }
 const wk = id => WS.find(w => w.id === id);
@@ -585,6 +585,11 @@ function staffTab() {
 function payTab() {
   let h = "";
   if (D.bp && !queued(x => x.t === "bpre")) h += `<div class="card"><h2>📥 Месяц начат до бота</h2><div class="muted">У ${D.bp} чел. не внесено начало месяца.</div><button class="btn" data-act="bpre">Внести всем</button></div>`;
+  if (canEarly()) {
+    const all = queued(x => x.t === "early" && !x.w), sum = WS.filter(w => w.act && !queued(x => x.t === "early" && x.w === w.id)).reduce((a, w) => { const e = earlySum(w, liveZ(w)); return a + e[0] + e[1]; }, 0);
+    if (all || sum > 0) h += `<div class="card"><h2>🤝 Рассчитаться заранее</h2><div class="muted">Остаток за ${mname(D.m).toLowerCase()} и аванс за следующий месяц сразу. Оставшиеся смены считаются отработанными. Если кто-то потом возьмёт выходной, это вычтется из зарплаты следующего месяца.</div>
+      ${all ? `<div class="badge wait" style="display:inline-block;margin-top:8px">⏳ ждёт сохранения</div>` : `<button class="btn green" data-early="all">Со всеми — ${fmt(sum)} сум</button><div class="muted">С одним сотрудником — нажмите на его имя.</div>`}</div>`;
+  }
   ["start", "mid", "end"].forEach((k, i) => {
     const ws = WS.filter(w => w.act);
     const all = queued(x => x.t === "pay" && x.k === k && !x.w);
@@ -641,6 +646,9 @@ function liveZ(w) {
   return z;
 }
 const monthPay = (w, Z) => w.sal - Z[2] + Z[7];   // оклад − выходные и пропуски ± премии
+// расчёт заранее: остаток за месяц + аванс за следующий
+const canEarly = () => { const t = new Date(); return iso(t).slice(0, 7) === D.m && t.getDate() >= 16; };
+const earlySum = (w, Z) => [Z && !w.E[0] ? Math.max(0, Math.round(Z[9])) + Math.max(0, Math.round(Z[10])) : 0, w.E[1] ? 0 : w.sp];
 // один расчёт на карточке: оклад − лишние выходные = зарплата − что уже выдано = сколько отдать
 function billCard(w, Z, prev) {
   if (!Z) return "";
@@ -648,7 +656,7 @@ function billCard(w, Z, prev) {
   const mm = m.slice(5), ld = lastDay(m), miss = miss0.filter(d => !offs.includes(d)), dd = a => a.map(d => d + "." + mm).join(", ");
   const r = (l, sub, v, cls = "") => `<div class="row ${cls}"><div class="l">${l}${sub ? `<small>${sub}</small>` : ""}</div><b class="${v < 0 ? "minus" : ""}">${v < 0 ? "−" : ""}${fmt(Math.abs(v))}</b></div>`;
   const one = w.norm ? w.sal / w.norm : 0, dn = n => `${cr(n)} ${Number.isInteger(n) ? pl(n, "день", "дня", "дней") : "дня"}`, sn = n => `${cr(n)} ${Number.isInteger(n) ? pl(n, "смена", "смены", "смен") : "смены"}`;
-  let h = r("Оклад", isDaily(w) ? `за ${dn(w.norm)}, 1 день = ${fmt(one)}` : `за ${sn(w.norm)}, 1 смена = ${fmt(one)}`, w.sal);
+  let h = r("Оклад", isDaily(w) ? `за ${dn(w.norm)}, 1 день = ${fmt(one)}` : `смен в месяце: ${cr(w.norm)}, 1 смена = ${fmt(one)}`, w.sal);
   if (isDaily(w)) {
     const all = [...offs, ...miss].sort((a, b) => a - b), ok = all.slice(0, w.fr), ex = all.slice(w.fr);
     h += `<div class="row"><div class="l">🏖 Выходные: ${ok.length} из ${w.fr}<small>${ok.length ? dd(ok) : "пока не было"}</small></div><b style="color:var(--ok)">без вычета</b></div>`;
@@ -663,14 +671,25 @@ function billCard(w, Z, prev) {
   if (adj) h += r(adj > 0 ? "🎁 Премии" : "⚠️ Штрафы", "", adj);
   if (Math.abs(carry) >= 1) h += r(carry > 0 ? "Остаток с прошлого месяца" : "Долг с прошлого месяца", "", carry);
   h += r("Зарплата за месяц", rem ? `если выйдет ещё ${cr(rem)} ${pl(rem, "раз", "раза", "раз")}` : "", w.sal - cutA + adj + carry, "sum");
-  const at = p => ({s: 1, m: 15, e: ld})[p[1]] || p[0];
+  const at = p => ({s: 1, m: 15, e: prev ? ld : p[0] || ld})[p[1]] || p[0];
   const P = (zp || w.P.map(p => [p[1], p[2], p[3]])).sort((a, b) => at(a) - at(b));
-  const T = {s: "Аванс 1-го", m: "Выплата 15-го", e: "Выплата в конце месяца", a: "Брал деньги", o: "Брал деньги", d: "Удержан долг"};
+  const T = {s: "Аванс 1-го", m: "Выплата 15-го", e: "Рассчитались за месяц", a: "Брал деньги", o: "Брал деньги", d: "Удержан долг"};
   if (!prev && !w.hist) h += r("Уже выдано", "", -w.paid);
   else h += P.map(p => r(T[p[1]] || p[1], at(p) ? at(p) + "." + mm : "", -p[2])).join("");
   if (mid >= 1) h += r("15-го ещё отдать", "за дни 1–15", -mid);
-  h += `<div class="row sum fin"><div class="l">${total < -0.5 ? "⚠️ Должен вам" : prev ? "Осталось отдать" : `Отдать ${mGen(m, ld)}`}</div><b style="${total < -0.5 ? "color:var(--bad)" : ""}">${money(Math.abs(total))}</b></div>`;
-  if (!prev) h += `<div class="muted">${mGen(nextM(m), 1)} — аванс ${money(w.sp)}${D.pp.start !== m && w.done[0] ? " ✔ выдан" : ""}</div>`;
+  const nx = TX.ru.gen[+nextM(m).slice(5, 7) - 1], endP = prev ? P.some(p => p[1] === "e") : w.E[0], minus = total < -0.5;
+  const lab = minus ? (endP || prev ? `↪️ Вычтется из зарплаты ${nx}` : `⚠️ Должен вам<small>перейдёт на следующий месяц и вычтется из зарплаты ${nx}</small>`)
+    : total < 0.5 && endP ? "✅ Рассчитались полностью" : endP ? "Осталось доплатить" : prev ? "Осталось отдать" : `Отдать ${mGen(m, ld)}`;
+  h += `<div class="row sum fin"><div class="l">${lab}</div><b style="${minus ? "color:var(--bad)" : ""}">${money(Math.abs(total))}</b></div>`;
+  if (!prev) {
+    h += `<div class="row"><div class="l">Аванс за следующий месяц<small>${w.E[1] ? `выдан заранее, ${w.E[3]}.${mm}` : mGen(nextM(m), 1)}</small></div>${w.E[1] ? `<span class="badge ok">✔ ${fmt(w.E[2])}</span>` : `<b>${fmt(w.sp)}</b>`}</div>`;
+    if (minus) { const half = Math.max(0, (w.sal - w.sp) / 2);
+      h += `<div class="row"><div class="l">15 ${nx} отдать<small>${fmt(half)} − ${fmt(Math.min(half, -total))}</small></div><b>${fmt(Math.max(0, half + total))}</b></div>`; }
+    const [a, b] = earlySum(w, Z);
+    if (queued(x => x.t === "early" && (!x.w || x.w === w.id))) h += `<div class="badge wait" style="display:inline-block;margin-top:8px">⏳ расчёт заранее ждёт сохранения</div>`;
+    else if (canEarly() && w.act && a + b > 0) h += `<button class="btn green" data-early="${w.id}">🤝 Рассчитаться заранее — ${fmt(a + b)}</button>
+      <div class="muted">${[a ? `${fmt(a)} за ${TX.ru.month[+m.slice(5, 7) - 1].toLowerCase()}` : "", b ? `${fmt(b)} аванс за следующий месяц` : ""].filter(Boolean).join(" + ")}. Если потом возьмёт выходной, вычтется из зарплаты ${nx}.</div>`;
+  }
   return `<div class="card st"><h2>📋 Зарплата <small>${mname(m)}</small></h2>${h}</div>`;
 }
 // редко нужные разделы свёрнуты
@@ -714,7 +733,7 @@ function workerPage(w) {
     <div class="set" data-wa="ps"><span>Выдано 1-го</span><b>${money(sumK(w, "s"))} ›</b></div>
     <div class="set" data-wa="pm"><span>Выдано 15-го</span><b>${money(sumK(w, "m"))} ›</b></div>`);
   if (w.hist) {
-    const items = [...w.P.map(p => ({k: "p", id: p[0], d: p[1] ? pad(p[1]) + "." + D.m.slice(5) : "", t: KN[p[2]] || p[2], a: p[3]})),
+    const items = [...(w.E[1] ? [{k: "p", id: w.E[1], d: pad(w.E[3]) + "." + D.m.slice(5), t: "Аванс за следующий месяц", a: w.E[2]}] : []), ...w.P.map(p => ({k: "p", id: p[0], d: p[1] ? pad(p[1]) + "." + D.m.slice(5) : "", t: KN[p[2]] || p[2], a: p[3]})),
       ...w.A.map(a => ({k: "a", id: a[0], d: pad(a[1]) + "." + D.m.slice(5), t: a[2] > 0 ? "Премия" : "Штраф", a: a[2]})),
       ...w.L.map(l => ({k: "l", id: l[0], d: day(l[1]), t: l[2] > 0 ? "🔸 Взял в долг" : "🔸 Вернул долг", a: l[2]}))];
     h += fold("hist", "🧾 История выдач", `<div class="muted">🗑 — удалить ошибку</div>${items.length ? items.map(it => {
@@ -784,16 +803,16 @@ const WDS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const dLab = (d, i) => `${i === 0 ? "Сегодня, " : i === 1 ? "Завтра, " : ""}${WDS[(d.getDay() + 6) % 7]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}`;
-const schText = w => w.G[0] ? SCH[w.G[0]] + (w.G[0] === 1 && w.G[2] ? ", выходной: " + [...w.G[2]].map(c => WDS[+c]).join(", ") : "") : "не задан";
+const schText = w => w.G[0] ? SCH[w.G[0]] + (w.G[0] === 1 && w.G[2] ? ", выходной: " + [...w.G[2]].map(c => WDS[+c]).join(", ") : "") : isDaily(w) ? `каждый день, выходных в месяц: ${w.fr}` : "не задан";
 const nextPay = w => (!w.done[1] && new Date().getDate() <= 15) ? {d: "15-го", a: w.mid} : {d: "в конце месяца", a: Math.max(0, w.proj)};
 const SHST = ["", "🟢 идёт", "🗑 удалена"];
 function schedForm(w, cb) {
   const t0 = new Date();
   const days = [...Array(10)].map((_, i) => addD(t0, i - 3));
   form(`🗓 График — ${w ? w.n : "новый сотрудник"}`, [
-    {type: "select", label: "График", value: String(w ? w.G[0] : 3), options: Object.entries(SCH)},
+    {type: "select", label: "График", value: String(w ? w.G[0] || (isDaily(w) ? 1 : 0) : 3), options: Object.entries(SCH)},
     {type: "select", label: "Ближайший (или последний) рабочий день", value: iso(t0), options: days.map(d => [iso(d), dLab(d, Math.round((d - t0) / 864e5))])},
-    {type: "select", label: "Выходной день недели (только для «каждый день»)", value: w && w.G[2] ? w.G[2] : "", options: [["", "без выходного"], ...WDS.map((x, i) => [String(i), x])]}],
+    {type: "select", label: "Выходной день недели (только для «каждый день»)", value: w && w.G[2] ? w.G[2] : "", options: [["", "в любые дни — 4 в месяц"], ...WDS.map((x, i) => [String(i), x])]}],
     ([e, d, off]) => cb(+e, d, off), "Бот сам посчитает норму смен (рабочих дней в месяце) и стоимость смены.");
 }
 function weekCard() {
@@ -927,13 +946,18 @@ function renderOwner() {
   owners();
   if (tg) tg.BackButton.onClick(() => { CUR = null; go(); window.scrollTo(0, 0); });
   app.onclick = e => {
-    const el = e.target.closest("[data-tab],[data-w],[data-act],[data-pay],[data-ok],[data-no],[data-amt],[data-wa],[data-set],[data-del],[data-sh],[data-day],[data-cm],[data-ofok],[data-ofno]");
+    const el = e.target.closest("[data-tab],[data-w],[data-act],[data-early],[data-pay],[data-ok],[data-no],[data-amt],[data-wa],[data-set],[data-del],[data-sh],[data-day],[data-cm],[data-ofok],[data-ofno]");
     if (!el) return;
     const ds = el.dataset;
     if (ds.tab) { TAB = ds.tab; go(); return; }
     if (ds.w && !CUR) { CUR = +ds.w; CALM = 0; go(); window.scrollTo(0, 0); return; }
     if (ds.act === "bpre") queue("📥 внести «месяц до бота» всем", {t: "bpre"});
     if (ds.act === "add") addWorker();
+    if (ds.early) {
+      const w = ds.early === "all" ? null : wk(+ds.early);
+      queue(`🤝 рассчитаться заранее: ${w ? esc(w.n) : "со всеми"}`, w ? {t: "early", w: w.id} : {t: "early"});
+      return;
+    }
     if (ds.pay) {
       const w = ds.pw ? wk(+ds.pw) : null;
       queue(`${PAYT[ds.pay]}: ${w ? esc(w.n) : "всем"}`, w ? {t: "pay", k: ds.pay, w: w.id} : {t: "pay", k: ds.pay});
