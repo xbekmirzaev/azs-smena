@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Май Лукойл</title>
+<title>My Lukoil</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{
@@ -290,7 +290,7 @@ function renderWorker() {
   const c = D.c;
   if (D.sc === "propan") document.body.classList.add("propan");
   document.getElementById("title").textContent = "👤 " + D.n;
-  document.getElementById("sub").textContent = `Май Лукойл · ${D.st} · ${D.p} · ${monthTitle(D.m)}`;
+  document.getElementById("sub").textContent = `My Lukoil · ${D.st} · ${D.p} · ${monthTitle(D.m)}`;
   let h = "";
   if (D.open) {
     h += `<div class="card shift-on"><div class="muted"><span class="dot"></span>${L.on} ${L.since === "с" ? "с " + dt(D.open) : dt(D.open) + " " + L.since}</div>
@@ -904,7 +904,7 @@ function shiftForm(w, x) {
 }
 
 function renderOwner() {
-  document.getElementById("title").textContent = "⛽ Май Лукойл";
+  document.getElementById("title").textContent = "⛽ My Lukoil";
   document.getElementById("sub").textContent = "Панель руководителя · " + monthTitle(D.m);
   if (D.v !== 3) { app.innerHTML = `<div class="card">Панель обновилась. Нажмите «🔄 Обновить» внизу.</div>`; return; }
   owners();
@@ -951,7 +951,7 @@ if (D && D.r === "x") {
   document.getElementById("title").textContent = "📊 Панель руководителя";
   app.innerHTML = `<div class="card">Не удалось открыть панель на этом устройстве. Обновите Telegram до последней версии и нажмите «📊 Панель» ещё раз.</div>`;
 } else if (!D) {
-  document.getElementById("title").textContent = "⛽ Май Лукойл";
+  document.getElementById("title").textContent = "⛽ My Lukoil";
   app.innerHTML = `<div class="card">${TX.ru.noData}<br>${TX.uz.noData}</div>`;
 } else {
   if (D.r === "o") renderOwner(); else { renderWorker(); setupSheet(); }
