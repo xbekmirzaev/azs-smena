@@ -703,8 +703,9 @@ function settleCard(w, Z) {
     extra.length ? "🔁 выходил на замену: " + days(extra) : "", w.fr && cur ? `положено выходных в месяц: ${w.fr}` : ""].filter(Boolean).join("<br>");
   const n = Math.abs(short), sm = `${cr(n)} ${Number.isInteger(n) ? pl(n, "смена", "смены", "смен") : "смены"}`;
   let h = r("Оклад", "", w.sal);
-  if (Math.abs(shortA) >= 1) h += r(short > 0 ? `Не отработано: ${sm}` : `Сверх нормы: ${sm}`, why, -shortA);
+  if (shortA >= 1) h += r(`Не отработано: ${sm}`, why, -shortA);
   else if (why) h += `<div class="row"><div class="l">Вычетов за дни нет<small>${why}</small></div><b>0</b></div>`;
+  if (short < 0) h += `<div class="row"><div class="l">Сверх нормы: ${sm}<small>не оплачивается — оклад уже полный</small></div><b>0</b></div>`;
   if (adj) h += r(adj > 0 ? "🎁 Премии" : "⚠️ Штрафы", "", adj);
   if (Math.abs(carry) >= 1) h += r(carry > 0 ? "Остаток с прошлого месяца" : "Долг с прошлого месяца", "", carry);
   h += r("Всего за месяц", rem ? `если выйдет ещё ${rem} ${pl(rem, "раз", "раза", "раз")}` : "", w.sal - shortA + adj + carry, "sum");
