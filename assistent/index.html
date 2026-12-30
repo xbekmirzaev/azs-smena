@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Мой ассистент</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-secondary-bg-color,#f2f3f5);--card:var(--tg-theme-bg-color,#fff);--text:var(--tg-theme-text-color,#15171a);
+ --hint:var(--tg-theme-hint-color,#6d737c);--line:color-mix(in srgb,var(--hint) 24%,transparent);
+ --mark:#257de0;--btn:#1f6fcc;--link:#1f6fcc;--ok:#177a41;--bad:#c62f30;--warn:#9a6200}
+body.dark{color-scheme:dark;--mark:#338ced;--link:#6db0f7;--ok:#4cc27c;--bad:#f07f80;--warn:#e0a53a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:28px}
+body.hasq{padding-bottom:calc(25vh + 90px)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px 4px}
+h1{font-size:20px;margin:0}
+.hint{color:var(--hint);font-size:13px}
+.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:8px 10px;background:var(--bg)}
+.tabs button{border:0;border-radius:12px;padding:6px 0 7px;font-size:11px;font-weight:600;background:var(--card);white-space:nowrap;min-width:0}
+.tabs button i{display:block;font-style:normal;font-size:18px;line-height:24px}
+.tabs button.on{background:var(--btn);color:#fff}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:10px}
+.card h2{font-size:16px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0;padding-bottom:2px}
+.row .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.row .t.go{cursor:pointer}
+.row .t small{display:block;color:var(--hint);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.late{color:var(--bad)!important}
+.p{opacity:.5}.p .n{text-decoration:line-through}
+.ck{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--hint);background:none;padding:0;font-size:15px;line-height:1}
+.ck.on{background:var(--ok);border-color:var(--ok);color:var(--card)}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font-weight:600;background:var(--btn);color:#fff;margin-top:8px}
+.btn.g{background:var(--bg);color:var(--text)}
+.btn.r{background:var(--bg);color:var(--bad)}
+.mini{border:1px solid var(--line);background:var(--bg);border-radius:18px;padding:7px 12px;font-size:14px;white-space:nowrap}
+.mini.on{background:var(--btn);border-color:var(--btn);color:#fff}
+.link{border:0;background:none;color:var(--link);font-weight:600;font-size:14px;padding:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pr{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.pr button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 2px;font-size:12px;text-align:center}
+.pr b{display:block;font-size:14px}.pr i{display:block;font-style:normal;font-size:18px;line-height:24px}
+.pr .y{border-color:var(--ok)}.pr .z{border-color:var(--warn)}
+.big{font-size:26px;font-weight:700}
+.bar{margin:10px 0}.bar .l{display:flex;justify-content:space-between;gap:10px}
+.bar .tr{height:10px;margin-top:4px}.bar .tr i{display:block;height:100%;min-width:3px;background:var(--mark);border-radius:0 4px 4px 0}
+.cols{position:relative;display:grid;grid-template-columns:repeat(7,1fr);height:120px;margin-top:22px;border-bottom:1px solid var(--line)}
+.cols button{border:0;background:none;padding:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:120px;min-width:0}
+.cols i{display:block;width:20px;background:var(--mark);border-radius:4px 4px 0 0}
+.cols span{font-size:12px;white-space:nowrap}
+.norm{position:absolute;left:0;right:0;border-top:1.5px dashed var(--hint);pointer-events:none}
+.days{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;color:var(--hint);margin-top:4px}
+.warn{background:color-mix(in srgb,var(--warn) 14%,var(--card))}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:9}
+.sheet.show{display:flex}
+.sheet .in{background:var(--card);width:100%;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 6px;font-size:18px;overflow-wrap:anywhere}
+.sheet label{display:block;font-size:13px;color:var(--hint);margin:12px 0 4px}
+.sheet input:not([type=checkbox]),.sheet select{width:100%;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:12px;font-size:17px;outline-color:var(--mark)}
+.sheet .chips{margin-top:6px}
+.sheet .chk{display:flex;align-items:center;gap:8px;color:var(--text);font-size:15px}.chk input{width:20px;height:20px}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-top:6px}
+.q{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--card);box-shadow:0 -4px 18px rgba(0,0,0,.18);display:none;
+ padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0}
+body.hasq .q{display:block}
+.q .lst{max-height:25vh;overflow:auto;font-size:14px}
+.q .lst div{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.q .lst span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q .lst button{border:0;background:none;padding:7px 8px;color:var(--hint);font-size:16px}
+</style>
+</head>
+<body>
+<header><div><h1 id="title">Мой ассистент</h1><div class="hint" id="sub"></div></div><button class="link" data-do="refresh" id="ref">🔄 Обновить</button></header>
+<nav class="tabs" id="tabs"></nav>
+<main id="app"></main>
+<div class="q"><div class="lst" id="ql"></div><button class="btn" data-do="save" id="save"></button></div>
+<div class="sheet" id="sheet"><div class="in" id="form"></div></div>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.platform !== "unknown" ? Telegram.WebApp : null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fmt = n => (Math.round(n * 100) / 100).toString().replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+const cash = (n, c) => c === "USD" ? "$" + fmt(n) : fmt(n) + "\u00a0сум";
+const MON = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+const WD = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+const PR = ["Фаджр", "Зухр", "Аср", "Магриб", "Иша"];
+const IC = {med: "💊", water: "💧", food: "🍽", sleep: "😴", prayer: "🕌", custom: "⏰", morning: "🌅", evening: "🌙", task: "📌"};
+const today = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);   // Ташкент
+const addDay = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const wd = d => WD[new Date(d + "T00:00:00Z").getUTCDay()];
+function dayRu(s) {
+  if (!s) return "";
+  const d = s.slice(0, 10), t = s.slice(11, 16), n = today();
+  const w = d === n ? "сегодня" : d === addDay(n, 1) ? "завтра" : d === addDay(n, -1) ? "вчера" : `${+d.slice(8)} ${MON[+d.slice(5, 7) - 1]}` + (d.slice(0, 4) !== n.slice(0, 4) ? " " + d.slice(0, 4) : "");
+  return w + (t ? " в " + t : "");
+}
+const lateDue = s => s && s.slice(0, 10) < today();
+
+let D = null, TAB = "now", Q = [], COL = 6;
+const TABS = [["now", "Сегодня", "📅"], ["task", "Дела", "✅"], ["money", "Деньги", "💰"], ["debt", "Долги", "🤝"], ["health", "Здоровье", "💧"], ["more", "Ещё", "⚙️"]];
+
+// данные кладёт бот в адрес после «#»: сжатый JSON, на сайт он не попадает
+async function read() {
+  const z = location.hash.match(/z=([A-Za-z0-9_\-]+)/);
+  if (z) {
+    const b = atob(z[1].replace(/-/g, "+").replace(/_/g, "/"));
+    const st = new Blob([Uint8Array.from(b, c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return JSON.parse(await new Response(st).text());
+  }
+  return new URLSearchParams(location.search).has("demo") ? demo() : null;
+}
+
+// ───── очередь изменений ─────
+const bytes = o => new TextEncoder().encode(JSON.stringify(o)).length;
+const packed = q => ({acts: q.map(({_l, ...x}) => x)});
+const inQ = (a, id) => Q.find(x => a.includes(x.a) && x.id === id);
+function add(x, label) {
+  // одно решение на одну запись: новое заменяет старое
+  const same = {td: "td tx", tx: "td tx", p: "p", f: "f", ro: "ro rx", rx: "ro rx rt", rt: "rt", bd: "bd", bx: "bx bp bd", wn: "wn", mo: "mo", li: "li", mx: "mx", te: "te"}[x.a];
+  const q = Q.filter(y => !(same && same.split(" ").includes(y.a) && y.id === x.id && (x.a !== "p" || y.n === x.n)));
+  q.push({...x, _l: label});
+  if (bytes(packed(q)) > 4000) { say("Накопилось много изменений. Сначала сохраните их."); return false; }
+  Q = q; draw(); return true;
+}
+const say = m => tg && tg.showAlert ? tg.showAlert(m) : alert(m);
+function send(obj) { if (tg) tg.sendData(JSON.stringify(obj)); else { window.SENT = obj; say("Отправлено боту: " + JSON.stringify(obj)); } }
+
+// ───── вкладки ─────
+const empty = t => `<div class="hint">${t}</div>`;
+const waterNow = () => D.w[0] + Q.filter(x => x.a === "w").reduce((s, x) => s + x.v, 0);
+const prNow = i => (Q.find(x => x.a === "p" && x.n === i) || {v: D.p[i][1]}).v;
+function taskRow(t) {
+  const [id, name, pj, due, imp] = t, q = inQ(["td", "tx"], id);
+  return `<div class="row ${q ? "p" : ""}"><button class="ck ${q && q.a === "td" ? "on" : ""}" data-do="done" data-id="${id}" aria-label="Сделано: ${esc(name)}">${q && q.a === "td" ? "✓" : ""}</button>
+    <div class="t go" data-do="task" data-id="${id}"><span class="n">${imp ? "❗️ " : ""}${esc(name)}</span><small class="${lateDue(due) ? "late" : ""}">${[pj && esc(pj), due && (lateDue(due) ? "просрочено: " : "") + dayRu(due)].filter(Boolean).join(" · ")}</small></div></div>`;
+}
+const prayers = () => `<div class="pr">${D.p.map((p, i) => { const v = prNow(i); return `<button class="${["", "y", "z"][v]}" data-do="pr" data-i="${i}" aria-label="${PR[i]}: ${["не отмечен", "прочитан", "каза"][v]}">${PR[i]}<b class="num">${p[0]}</b><i>${["○", "✅", "🕋"][v]}</i></button>`; }).join("")}</div>
+  <div class="hint" style="margin-top:8px">Нажмите: ✅ прочитан, ещё раз — 🕋 каза, ещё раз — снять.</div>`;
+const waterBtns = () => `<div class="chips"><button class="mini" data-do="w" data-v="250">+250 мл</button><button class="mini" data-do="w" data-v="500">+500 мл</button><button class="mini" data-do="wother">Другое</button></div>`;
+
+const VIEW = {
+  now() {
+    const n = today(), due = D.t.filter(t => t[3] && t[3].slice(0, 10) <= n);
+    const wait = D.f.length ? `<div class="card"><h2>Ждут ответа</h2>${D.f.map(f => { const q = inQ(["f"], f[0]);
+      return `<div class="row ${q ? "p" : ""}"><div class="t">${IC[f[1]] || "⏰"} ${esc(f[2])}<small>${f[3]}</small></div>
+        <button class="mini ${q && q.v ? "on" : ""}" data-do="fire" data-id="${f[0]}" data-v="1">Сделано</button><button class="mini ${q && !q.v ? "on" : ""}" data-do="fire" data-id="${f[0]}" data-v="0">Нет</button></div>`; }).join("")}</div>` : "";
+    return `<div class="card two"><button class="btn" style="margin:0" data-do="newtask">+ Дело</button><button class="btn" style="margin:0" data-do="newmoney">− Расход</button></div>${wait}
+    <div class="card"><h2>Дела на сегодня</h2>${due.map(taskRow).join("") || empty("На сегодня дел со сроком нет.")}${D.td ? `<div class="hint" style="margin-top:8px">Уже сделано сегодня: ${D.td}</div>` : ""}</div>
+    <div class="card"><h2>Намаз</h2>${prayers()}</div>
+    <div class="card"><h2>Вода <span class="num">${fmt(waterNow())} из ${fmt(D.w[1])} мл</span></h2>${waterBtns()}</div>
+    ${D.s.length ? `<div class="card"><h2>Дальше сегодня</h2>${D.s.map(s => `<div class="row"><div class="t">${esc(s)}</div></div>`).join("")}</div>` : ""}`;
+  },
+  task() {
+    const g = {};
+    D.t.forEach(t => (g[t[2] || "Без направления"] ||= []).push(t));
+    return `<div class="card"><button class="btn" style="margin:0" data-do="newtask">+ Новое дело</button></div>` +
+      (Object.entries(g).map(([k, v]) => `<div class="card"><h2>${esc(k)} <span class="hint">${v.length}</span></h2>${v.map(taskRow).join("")}</div>`).join("") || `<div class="card">${empty("Открытых дел нет.")}</div>`) +
+      (D.tm ? `<div class="card">${empty(`Ещё дел: ${D.tm}. Все они есть в боте: «✅ Дела».`)}</div>` : "");
+  },
+  money() {
+    const sum = (a, c) => a.filter(x => x[1] === c).reduce((s, x) => s + x[2], 0), M = D.m;
+    const block = c => {
+      const rows = M.c.filter(x => x[1] === c), prev = sum(M.p, c), all = sum(M.c, c), inc = sum(M.i, c);
+      if (!rows.length && !prev && !inc && c === "USD") return "";
+      const max = Math.max(...rows.map(x => x[2]), 1);
+      return `<div class="card"><h2>Расходы за месяц${c === "USD" ? ", $" : ""}</h2><div class="big num">${cash(all, c)}</div>
+        <div class="hint">Прошлый месяц целиком: ${cash(prev, c)}${inc ? ` · доходы в этом: ${cash(inc, c)}` : ""}</div>
+        ${rows.map(x => `<div class="bar"><div class="l"><span>${esc(x[0])}</span><span class="num">${cash(x[2], c)}</span></div><div class="tr"><i style="width:${x[2] / max * 100}%"></i></div></div>`).join("")}</div>`;
+    };
+    return `<div class="card two"><button class="btn" style="margin:0" data-do="newmoney">− Расход</button><button class="btn g" style="margin:0" data-do="newincome">+ Доход</button></div>${block("UZS")}${block("USD")}
+      <div class="card"><h2>Последние записи</h2>${M.l.map(x => `<div class="row ${inQ(["mx"], x[0]) ? "p" : ""}"><div class="t"><span class="n">${esc(x[4])}</span><small>${x[5].slice(3)}.${x[5].slice(0, 2)}</small></div><span class="num">${x[1] ? "+" : "−"}${cash(x[2], x[3])}</span><button class="link" data-do="mdel" data-id="${x[0]}" aria-label="Удалить запись">🗑</button></div>`).join("") || empty("Записей пока нет.")}</div>`;
+  },
+  debt() {
+    const total = k => D.bs.filter(x => x[0] === k && x[2]).map(x => cash(x[2], x[1])).join(" и ") || "0";
+    const list = k => D.b.filter(b => b[2] === k).map(b => { const q = inQ(["bx", "bp", "bd"], b[0]);
+      return `<div class="row ${q ? "p" : ""}"><div class="t go" data-do="debt" data-id="${b[0]}">${esc(b[1])}<small class="${lateDue(b[6]) ? "late" : ""}">${[b[6] && (lateDue(b[6]) ? "срок прошёл: " : "до: ") + dayRu(b[6]), b[7] && esc(b[7]), b[4] !== b[3] && "было " + cash(b[4], b[5])].filter(Boolean).join(" · ")}</small></div><b class="num">${cash(b[3], b[5])}</b></div>`; }).join("");
+    const card = (k, h, no) => `<div class="card"><h2>${h}</h2><div class="big num">${total(k)}</div>${list(k) || empty(no)}</div>`;
+    return `<div class="card"><button class="btn" style="margin:0" data-do="newdebt">+ Новый долг</button></div>${card(1, "Мне должны", "Никто не должен.")}${card(0, "Я должен", "Долгов нет.")}
+      ${D.bm ? `<div class="card">${empty(`Ещё долгов: ${D.bm}. Все они есть в боте: «🤝 Долги».`)}</div>` : ""}<div class="hint" style="margin:0 16px">Нажмите на имя, чтобы записать возврат или поменять срок.</div>`;
+  },
+  health() {
+    const w = [...D.w[2]]; w[6] = waterNow();
+    const norm = D.w[1], max = Math.max(...w, norm) * 1.12, days = w.map((_, i) => addDay(D.d, i - 6));
+    return `<div class="card"><h2>Вода сегодня</h2><div class="big num">${fmt(waterNow())} мл</div><div class="hint" style="margin-bottom:10px">Норма ${fmt(norm)} мл, на графике — пунктир</div>${waterBtns()}
+      <div class="cols">${w.map((v, i) => `<button data-do="col" data-i="${i}" aria-label="${wd(days[i])}: ${fmt(v)} мл">${i === COL ? `<span class="num">${fmt(v)}</span>` : ""}<i style="height:${v / max * 96}px"></i></button>`).join("")}<div class="norm" style="bottom:${norm / max * 96}px"></div></div>
+      <div class="days">${days.map(x => `<span>${wd(x)}</span>`).join("")}</div></div>
+      <div class="card"><h2>Намаз сегодня</h2>${prayers()}</div>
+      <div class="card"><h2>Намаз за 7 дней</h2><div class="days" style="font-size:14px">${D.pw.map((v, i) => { const n = i === 6 ? D.p.filter((_, j) => prNow(j) === 1).length : v; return `<span>${wd(days[i])}<br><b style="color:var(--text)">${n}/5</b></span>`; }).join("")}</div></div>`;
+  },
+  more() {
+    const model = (inQ(["mo"]) || {v: D.ai[0]}).v, lim = (inQ(["li"]) || {v: D.ai[2]}).v, norm = (inQ(["wn"]) || {v: D.w[1]}).v;
+    return `<div class="card"><h2>Напоминания <button class="link" data-do="newrem">+ Добавить</button></h2>${D.r.map(r => { const q = inQ(["ro", "rx"], r[0]), on = q && q.a === "ro" ? q.v : r[4];
+      return `<div class="row ${q && q.a === "rx" ? "p" : ""}"><div class="t go" data-do="rem" data-id="${r[0]}"><span class="n">${IC[r[1]] || "⏰"} ${esc(r[2])}</span><small>${esc(r[3])}</small></div><button class="mini ${on ? "on" : ""}" data-do="rsw" data-id="${r[0]}">${on ? "Включено" : "Выключено"}</button></div>`; }).join("") || empty("Напоминаний нет.")}${D.rm ? `<div class="hint" style="margin-top:8px">Ещё напоминаний: ${D.rm}. Все они есть в боте.</div>` : ""}</div>
+      <div class="card"><h2>Норма воды</h2><div class="chips">${[1500, 2000, 2500, 3000].map(v => `<button class="mini ${v === norm ? "on" : ""}" data-do="norm" data-v="${v}">${fmt(v)} мл</button>`).join("")}</div></div>
+      <div class="card"><h2>Разговор с ИИ</h2><div class="hint" style="margin-bottom:8px">В этом месяце потрачено $${D.ai[1].toFixed(2)} из $${fmt(D.ai[2])}</div>
+        <div class="chips">${D.ai[3].map(m => `<button class="mini ${m[0] === model ? "on" : ""}" data-do="model" data-v="${m[0]}">${esc(m[1])}</button>`).join("")}</div>
+        <div class="hint" style="margin:12px 0 6px">Лимит в месяц</div><div class="chips">${[5, 10, 20, 50].map(v => `<button class="mini ${v === lim ? "on" : ""}" data-do="lim" data-v="${v}">$${v}</button>`).join("")}</div></div>
+      <div class="hint" style="margin:0 16px">Время намаза: ${esc(D.city)}. Город можно поменять словами в боте.</div>`;
+  },
+};
+
+function draw() {
+  $("tabs").innerHTML = TABS.map(t => `<button class="${t[0] === TAB ? "on" : ""}" data-do="tab" data-v="${t[0]}"><i>${t[2]}</i>${t[1]}</button>`).join("");
+  $("app").innerHTML = VIEW[TAB]();
+  document.body.classList.toggle("hasq", Q.length > 0);
+  $("ref").style.visibility = Q.length ? "hidden" : "";
+  $("ql").innerHTML = Q.map((x, i) => `<div><span>${esc(x._l)}</span><button data-do="unq" data-i="${i}" aria-label="Убрать">✕</button></div>`).join("");
+  $("save").textContent = `Сохранить (${Q.length})`;
+  if (tg) Q.length ? tg.enableClosingConfirmation() : tg.disableClosingConfirmation();
+}
+
+// ───── формы ─────
+let F = null;   // открытая форма: {ok: fn}
+function open_(title, html, ok, okText) {
+  F = {ok};
+  $("form").innerHTML = `<h3>${esc(title)}</h3>${html}<div class="err" id="err"></div>${ok ? `<button class="btn" data-do="ok">${okText || "Добавить"}</button>` : ""}<button class="btn g" data-do="close">Закрыть</button>`;
+  $("sheet").classList.add("show");
+  if (tg) tg.BackButton.show();
+}
+function close_() { $("sheet").classList.remove("show"); F = null; if (tg) tg.BackButton.hide(); }
+const val = id => $(id).value.trim();
+const amount = id => { const n = Number(val(id).replace(/[\s\u00a0]/g, "").replace(",", ".")); return n > 0 && n <= 1e12 ? Math.round(n * 100) / 100 : 0; };
+const inp = (id, label, a = "", v = "") => `<label for="${id}">${label}</label><input id="${id}" autocomplete="off" ${a} value="${esc(v)}">`;
+const pick = (id, list) => list.length ? `<div class="chips">${list.map(x => `<button class="mini" data-do="fill" data-to="${id}" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div>` : "";
+const cur = `<label for="f_c">Валюта</label><select id="f_c"><option value="UZS">сум</option><option value="USD">доллары</option></select>`;
+const days = id => `<div class="chips">${[["Сегодня", 0], ["Завтра", 1], ["Через неделю", 7]].map(x => `<button class="mini" data-do="fill" data-to="${id}" data-v="${addDay(today(), x[1])}">${x[0]}</button>`).join("")}<button class="mini" data-do="fill" data-to="${id}" data-v="">Без срока</button></div>`;
+const projects = () => D.pj;
+const strip = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v !== undefined));
+
+function taskForm(t) {
+  const d0 = t ? t[3].slice(0, 10) : "", h0 = t ? t[3].slice(11, 16) : "";
+  open_(t ? "Изменить дело" : "Новое дело",
+    inp("f_n", "Что сделать", 'maxlength="200"', t ? t[1] : "") + inp("f_p", "Направление", 'maxlength="40"', t ? t[2] : "Личное") + pick("f_p", projects()) +
+    inp("f_d", "Срок", 'type="date"', d0) + days("f_d") + inp("f_t", "Время, если нужно напомнить", 'type="time"', h0) +
+    `<label class="chk"><input type="checkbox" id="f_i" ${t && t[4] ? "checked" : ""}> Важное</label>` + (t ? `<button class="btn r" data-do="tdel" data-id="${t[0]}">Убрать дело, больше не нужно</button>` : ""),
+    () => {
+      const n = val("f_n"), p = val("f_p"), d = val("f_d"), tm = val("f_t"), i = $("f_i").checked ? 1 : 0;
+      if (!n) return "Напишите, что сделать.";
+      if (tm && !d) return "Для времени выберите и день.";
+      if (!t) return add(strip({a: "ta", n, p, d, tm, i}), "Новое дело: " + n);
+      const x = {a: "te", id: t[0]};   // шлём только изменённое: длинные названия в панели обрезаны
+      if (n !== t[1]) x.n = n;
+      if (p !== t[2]) x.p = p;
+      if (i !== t[4]) x.i = i;
+      if (d !== d0 || tm !== h0) { x.dc = 1; x.d = d; x.tm = tm; }
+      return Object.keys(x).length > 2 ? add(x, "Изменить: " + n) : true;
+    }, t ? "Изменить" : "Добавить");
+}
+function moneyForm(k) {
+  open_(k ? "Доход" : "Расход", inp("f_v", "Сумма", 'inputmode="decimal" data-sum="1"') + cur + inp("f_g", "Категория", 'maxlength="40"') +
+    pick("f_g", k ? ["зарплата", "продажи", "прочее"] : [...new Set([...D.m.c.map(x => x[0]).filter(x => x !== "остальное"), "еда", "транспорт", "семья", "дом"])].slice(0, 8)) +
+    inp("f_n", "На что (можно пусто)", 'maxlength="100"') + inp("f_p", "Направление", 'maxlength="40"', "Личное") + pick("f_p", projects()) + inp("f_d", "День", `type="date" max="${today()}"`, today()),
+    () => {
+      const v = amount("f_v"), c = val("f_c"), g = val("f_g") || "прочее", d = val("f_d");
+      if (!v) return "Укажите сумму.";
+      return add(strip({a: "ma", k, v, c, g, n: val("f_n"), p: val("f_p"), d}), `${k ? "Доход" : "Расход"} ${cash(v, c)}, ${g}`);
+    });
+}
+function debtForm() {
+  open_("Новый долг", `<label for="f_w">Кто кому</label><select id="f_w"><option value="1">Должны мне</option><option value="0">Должен я</option></select>` + inp("f_n", "Имя", 'maxlength="60"') +
+    inp("f_v", "Сумма", 'inputmode="decimal" data-sum="1"') + cur + inp("f_d", "Вернуть до", 'type="date"') + days("f_d") + inp("f_x", "За что (можно пусто)", 'maxlength="100"'),
+    () => {
+      const w = +val("f_w"), n = val("f_n"), v = amount("f_v"), c = val("f_c");
+      if (!n) return "Напишите имя.";
+      if (!v) return "Укажите сумму.";
+      return add(strip({a: "ba", w, n, v, c, d: val("f_d"), t: val("f_x")}), `${n}: ${w ? "должен мне" : "я должен"} ${cash(v, c)}`);
+    });
+}
+function debtSheet(b) {
+  open_(`${b[1]}: ${cash(b[3], b[5])}`, `<button class="btn" data-do="payall" data-id="${b[0]}">Долг возвращён полностью</button>` + inp("f_v", "Или вернули часть", 'inputmode="decimal" data-sum="1"') +
+    inp("f_d", "Срок", 'type="date"', b[6]) + `<button class="btn r" data-do="bdel" data-id="${b[0]}">Удалить, записан по ошибке</button>`,
+    () => {
+      const raw = val("f_v"), v = amount("f_v"), d = val("f_d");
+      if (raw && !v) return "Сумма не понятна.";
+      if (v > b[3]) return `Осталось только ${cash(b[3], b[5])}.`;
+      if (v && !add({a: "bp", id: b[0], v}, `${b[1]}: возврат ${cash(v, b[5])}`)) return false;
+      return d !== b[6] ? add({a: "bd", id: b[0], d}, `${b[1]}: срок ${d ? dayRu(d) : "убрать"}`) : true;
+    }, "Записать");
+}
+const parseTimes = s => { const a = s.split(/[\s,;]+/).filter(Boolean).map(x => x.match(/^(\d{1,2})[:.](\d{2})$/)); return a.length && a.every(m => m && +m[1] < 24 && +m[2] < 60) ? [...new Set(a.map(m => m[1].padStart(2, "0") + ":" + m[2]))].sort() : null; };
+function remForm() {
+  open_("Новое напоминание", `<label for="f_k">Что это</label><select id="f_k"><option value="med">💊 Таблетки</option><option value="custom">⏰ Другое</option></select>` + inp("f_n", "Название и доза", 'maxlength="100"') +
+    inp("f_t", "Время, можно несколько через пробел", 'inputmode="text" placeholder="09:00 21:00"') +
+    `<label>Дни недели (не выбрано — каждый день)</label><div class="chips" id="f_wd">${[1, 2, 3, 4, 5, 6, 0].map((x, i) => `<button class="mini" data-do="tog" data-v="${i}">${WD[x]}</button>`).join("")}</div>` + inp("f_e", "Последний день курса (можно пусто)", `type="date" min="${today()}"`),
+    () => {
+      const n = val("f_n"), t = parseTimes(val("f_t")), w = [...document.querySelectorAll("#f_wd .on")].map(x => +x.dataset.v);
+      if (!n) return "Напишите, о чём напомнить.";
+      if (!t) return "Время пишите так: 09:00 21:00";
+      const x = strip({a: "ra", k: val("f_k"), n, t, e: val("f_e")});
+      if (w.length && w.length < 7) x.wd = w;
+      return add(x, `${n}: ${t.join(", ")}`);
+    });
+}
+function remSheet(r) {
+  open_(r[2], `<div class="hint">${esc(r[3])}</div>` + (r[5] ? inp("f_t", "Время, можно несколько через пробел", "", r[5].join(" ")) : `<div class="hint" style="margin-top:8px">Это время меняется словами в боте, например: «воду напоминай раз в 3 часа».</div>`) +
+    `<button class="btn r" data-do="rdel" data-id="${r[0]}">Удалить напоминание</button>`,
+    r[5] && (() => {
+      const t = parseTimes(val("f_t"));
+      if (!t) return "Время пишите так: 09:00 21:00";
+      return t.join() === r[5].join() ? true : add({a: "rt", id: r[0], t}, `${r[2]}: ${t.join(", ")}`);
+    }), "Изменить время");
+}
+
+// ───── нажатия ─────
+const by = (list, id) => list.find(x => x[0] === id);
+const DO = {
+  tab: e => { TAB = e.v; draw(); scrollTo(0, 0); },
+  refresh: () => send({acts: []}),
+  save: () => send(packed(Q)),
+  unq: e => { Q.splice(+e.i, 1); draw(); },
+  done: e => { const id = +e.id, q = inQ(["td"], id); if (q) { Q = Q.filter(x => x !== q); draw(); } else add({a: "td", id}, "Сделано: " + by(D.t, id)[1]); },
+  task: e => taskForm(by(D.t, +e.id)), newtask: () => taskForm(), newmoney: () => moneyForm(0), newincome: () => moneyForm(1),
+  newdebt: debtForm, newrem: remForm, debt: e => debtSheet(by(D.b, +e.id)), rem: e => remSheet(by(D.r, +e.id)),
+  tdel: e => { close_(); add({a: "tx", id: +e.id}, "Убрать дело: " + by(D.t, +e.id)[1]); },
+  mdel: e => { const m = by(D.m.l, +e.id); add({a: "mx", id: m[0]}, `Удалить запись: ${m[4]}, ${cash(m[2], m[3])}`); },
+  payall: e => { const b = by(D.b, +e.id); close_(); Q = Q.filter(x => !(x.a === "bp" && x.id === b[0])); add({a: "bp", id: b[0]}, `${b[1]}: долг возвращён`); },
+  bdel: e => { const b = by(D.b, +e.id); close_(); add({a: "bx", id: b[0]}, "Удалить долг: " + b[1]); },
+  rdel: e => { const r = by(D.r, +e.id); close_(); add({a: "rx", id: r[0]}, "Удалить напоминание: " + r[2]); },
+  rsw: e => { const r = by(D.r, +e.id), q = inQ(["ro"], r[0]); if (q) { Q = Q.filter(x => x !== q); draw(); } else add({a: "ro", id: r[0], v: r[4] ? 0 : 1}, `${r[4] ? "Выключить" : "Включить"}: ${r[2]}`); },
+  fire: e => { const f = by(D.f, +e.id); add({a: "f", id: f[0], v: +e.v}, `${f[2]}: ${+e.v ? "сделано" : "пропущено"}`); },
+  pr: e => {
+    if (D.d !== today()) return say("Это данные за другой день. Нажмите «Обновить».");
+    const n = +e.i, v = (prNow(n) + 1) % 3;
+    if (v === D.p[n][1]) { Q = Q.filter(x => !(x.a === "p" && x.n === n)); draw(); }
+    else add({a: "p", n, v, d: D.d}, `${PR[n]}: ${["снять отметку", "прочитан", "каза"][v]}`);
+  },
+  w: e => add({a: "w", v: +e.v}, `Вода +${e.v} мл`),
+  wother: () => open_("Сколько воды", inp("f_v", "Миллилитры", 'inputmode="numeric"'), () => { const v = Math.round(amount("f_v")); return v && v <= 5000 ? add({a: "w", v}, `Вода +${v} мл`) : "От 1 до 5000 мл."; }),
+  col: e => { COL = +e.i; draw(); },
+  norm: e => add({a: "wn", v: +e.v}, `Норма воды ${fmt(+e.v)} мл`),
+  model: e => add({a: "mo", v: e.v}, "ИИ: " + by(D.ai[3], e.v)[1]),
+  lim: e => add({a: "li", v: +e.v}, `Лимит на ИИ $${e.v}`),
+  fill: e => { $(e.to).value = e.v; },
+  tog: (e, el) => el.classList.toggle("on"),
+  ok: () => { const r = F.ok(); if (r === true) close_(); else if (r) $("err").textContent = r; },
+  close: close_,
+};
+document.addEventListener("click", ev => {
+  if (ev.target.id === "sheet") return close_();
+  const el = ev.target.closest("[data-do]");
+  if (el) DO[el.dataset.do](el.dataset, el);
+});
+document.addEventListener("input", ev => {   // пробелы в суммах: 5 000 000
+  if (!ev.target.dataset.sum) return;
+  const [a, ...b] = ev.target.value.replace(/[^\d.,]/g, "").replace(",", ".").split(".");
+  ev.target.value = a.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (b.length ? "," + b.join("").slice(0, 2) : "");
+});
+
+function theme() { document.body.classList.toggle("dark", tg ? tg.colorScheme === "dark" : false); }
+
+function demo() {
+  const d = today(), y = addDay(d, -2);
+  return {v: 1, at: "10:20", ts: 0, d, t: [[1, "Позвонить в банк по кредиту", "Работа", d + "T15:00", 1], [2, "Оплатить интернет", "Личное", y, 0], [3, "Договор с поставщиком <b>", "Магазин", addDay(d, 5), 0], [4, "Купить подарок", "Личное", "", 0]], tm: 0, td: 2,
+    b: [[1, "Анвар", 1, 5000000, 7000000, "UZS", addDay(d, 10), "на ремонт"], [2, "Бобур", 1, 300, 300, "USD", y, ""], [3, "Магазин", 0, 1200000, 1200000, "UZS", "", "товар"]], bm: 0,
+    bs: [[1, "UZS", 5000000], [1, "USD", 300], [0, "UZS", 1200000], [0, "USD", 0]],
+    m: {c: [["еда", "UZS", 1850000], ["транспорт", "UZS", 640000], ["семья", "UZS", 2400000], ["связь", "UZS", 90000]].sort((a, b) => b[2] - a[2]), p: [["остальное", "UZS", 5100000]], i: [["зарплата", "UZS", 12000000]],
+      l: [[9, 0, 150000, "UZS", "обед", d.slice(5)], [8, 1, 12000000, "UZS", "зарплата", d.slice(5)], [7, 0, 90000, "UZS", "связь", y.slice(5)]]},
+    pj: ["Личное", "Работа", "Магазин"], w: [750, 2000, [1500, 2100, 900, 2000, 1750, 2250, 750]], p: [["06:13", 1], ["12:16", 0], ["15:13", 0], ["16:58", 0], ["18:19", 0]], pw: [5, 4, 5, 3, 5, 5, 1],
+    f: [[11, "med", "Омега 1 капсула", "09:00"]], s: ["15:00 📌 Позвонить в банк по кредиту", "21:00 💊 Магний"],
+    r: [[1, "med", "Омега 1 капсула", "09:00", 1, ["09:00"]], [2, "water", "Выпить воды", "каждые 120 мин с 09:00 до 21:00", 1, 0], [3, "sleep", "Пора готовиться ко сну", "23:00", 0, ["23:00"]]],
+    rm: 0, ai: ["claude-opus-5-6", 3.42, 20, [["claude-opus-5-6", "Opus — самый умный"], ["claude-sonnet-5-6", "Sonnet — средний"], ["claude-haiku-5-5", "Haiku — самый дешёвый"]]], city: "Наманган"};
+}
+
+(async () => {
+  if (tg) { tg.ready(); tg.expand(); tg.onEvent("themeChanged", theme); tg.BackButton.onClick(close_); if (tg.disableVerticalSwipes) try { tg.disableVerticalSwipes(); } catch (e) {} }
+  theme();
+  try { D = await read(); } catch (e) { D = null; }
+  if (!D || D.v !== 1) {
+    $("tabs").style.display = "none";
+    $("app").innerHTML = `<div class="card">${D ? "Панель обновилась. Нажмите «Обновить» вверху." : "Откройте панель кнопкой «📊 Панель» в боте."}</div>`;
+    if (!D && !tg) $("ref").style.display = "none";
+    return;
+  }
+  const old = D.d !== today();
+  $("sub").textContent = `${wd(D.d)}, ${+D.d.slice(8)} ${MON[+D.d.slice(5, 7) - 1]}, данные на ${D.at}`;
+  if (old) $("tabs").insertAdjacentHTML("beforebegin", `<div class="card warn">Эти данные за ${dayRu(D.d)}. <button class="link" data-do="refresh">Обновить</button></div>`);
+  draw();
+})();
+</script>
+</body>
+</html>
