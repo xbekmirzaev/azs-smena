@@ -454,7 +454,11 @@ const KN = {s: "Аванс 1-го", m: "Выплата 15-го", e: "Зарпл�
 const PAYT = {start: "🟢 Аванс 1-го", mid: "🟡 Выплата 15-го", end: "🔵 Зарплата за месяц"};
 const Q = [];          // изменения, которые ещё не отправлены в бота
 let TAB = "home", CUR = null, CALM = 0;   // CALM: 0 — этот месяц в календаре, 1 — следующий
-let WS = [];
+let WS = [], WC = [], WP = [], M0 = "";   // WC — этот месяц, WP — прошлый (CALM = -1: правим прошлый)
+function setM(v) {
+  CALM = v; D.m = v === -1 ? D.pv.m : M0; WS = v === -1 ? WP : WC;
+  document.getElementById("sub").textContent = "Панель руководителя · " + monthTitle(D.m);
+}
 
 function owners() {
   WS = D.ws.map(w => ({id: w[0], n: w[1], sc: w[2], pos: w[3], on: w[4], cr: w[5], norm: w[6], earned: w[7], paid: w[8],
@@ -462,7 +466,11 @@ function owners() {
     pre: w[19], due: w[20], done: w[21], P: w[22], A: w[23], L: w[24], mid: w[25], rem: w[26], proj: w[27],
     S: w[28] || [], G: w[29] || [0, "", "", 0], MS: w[30] || [], PL: w[31] || [], hist: w.length > 32 ? w[32] : 1,
     X: w[33] || [], Z: w[34] || null, ZP: w[35] || null, fr: w[36] || 0, E: w[37] || [0, 0, 0, 0]}));
-  D.of = D.of || [];
+  D.of = D.of || []; WC = WS; M0 = D.m;
+  const e = x => D.pv.t + x * 60;
+  WP = D.pv ? D.pv.ws.filter(r => wk(r[0])).map(r => ({...wk(r[0]), cr: r[1], norm: r[2], sal: r[3], fr: r[4], pre: r[5], P: r[6], A: r[7],
+    S: r[8].map(x => [x[0], e(x[1]), x[2] ? e(x[1] + x[2]) : 0, x[3], x[4]]), G: r[9], MS: r[10], X: r[11], Z: r[12],
+    E: [r[13], 0, 0, 0], L: [], ZP: null, on: 0, ln: 0, hist: 1, mid: 0, proj: 0, prev: 1})) : [];
 }
 const wk = id => WS.find(w => w.id === id);
 const mname = m => `${TX.ru.month[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
@@ -530,6 +538,7 @@ const NOTE = {type: "text", label: "Заметка (необязательно)"
 function go() {
   if (tg) { if (CUR) tg.BackButton.show(); else tg.BackButton.hide(); }
   let h = "";
+  if (!CUR && CALM) setM(0);
   if (CUR) h = workerPage(wk(CUR));
   else {
     const n = D.rq.length + D.of.length;
@@ -630,13 +639,13 @@ const isDaily = w => !w.G[0] && w.norm >= 20;   // работает почти �
 function liveZ(w) {
   const Z = w.Z; if (!Z) return null;
   const m = D.m, t = new Date();
-  if (Z[0] !== m || iso(t).slice(0, 7) !== m || !w.norm || !queued(x => x.w === w.id && (x.t === "day" || x.t === "ash"))) return Z;
+  if (Z[0] !== m || (!w.prev && iso(t).slice(0, 7) !== m) || !w.norm || !queued(x => x.w === w.id && (x.t === "day" || x.t === "ash"))) return Z;
   const T = t.getDate(), {on} = dayMarks(w, m), base = basePlan(w, m), add = {};
   for (const y of Q) if (y.x.t === "ash" && y.x.w === w.id && y.x.d.slice(0, 7) === m) add[+y.x.d.slice(8)] = y.x.v;
   const open = w.on && iso(new Date(w.on * 1000)).slice(0, 7) === m ? 1 : 0;
   const have = w.cr + Object.values(add).reduce((a, b) => a + b, 0) + open;
   let rem = 0;
-  for (let d = T; d <= lastDay(m); d++)
+  if (!w.prev) for (let d = T; d <= lastDay(m); d++)
     if (on[d] !== 0 && !(d === T && (w.G[3] || add[d])) && (!w.G[0] || base.includes(d) || on[d] === 1)) rem++;
   const need = isDaily(w) ? lastDay(m) - w.fr : w.norm;
   if (!w.G[0]) rem = Math.min(rem, Math.max(0, Math.ceil(need - have)));
@@ -697,15 +706,18 @@ const OPN = {};
 const fold = (k, title, body) => `<details class="card" data-k="${k}" ${OPN[k] ? "open" : ""} ontoggle="OPN[this.dataset.k]=this.open"><summary>${title}</summary>${body}</details>`;
 
 function workerPage(w) {
-  const Z = liveZ(w);
-  let h = `<div class="card"><h2><span>${w.on ? '<span class="dot"></span>' : ""}${esc(w.n)}</span><small>${w.act ? "" : "🚫 отключён"}</small></h2>
+  const Z = liveZ(w), two = WP.some(p => p.id === w.id);
+  let h = two ? `<div class="tabs"><button data-cm="-1" class="${w.prev ? "on" : ""}">${mname(D.pv.m)}</button><button data-cm="0" class="${w.prev ? "" : "on"}">${mname(M0)}</button></div>` : "";
+  if (D.pn) h += `<div class="muted" style="margin:0 4px 10px">Исправить прошлый месяц здесь уже нельзя: записей накопилось много, он не поместился в панель.</div>`;
+  if (w.prev) h += `<div class="card" style="border:2px solid var(--warn)"><b>✏️ Вы исправляете ${mname(D.m).toLowerCase()}</b><div class="muted">Нажмите на день в календаре или исправьте деньги ниже. Остаток или долг сам перейдёт в ${TX.ru.month[+M0.slice(5, 7) - 1].toLowerCase()}.</div></div>`;
+  h += `<div class="card"><h2><span>${w.on ? '<span class="dot"></span>' : ""}${esc(w.n)}</span><small>${w.act ? "" : "🚫 отключён"}</small></h2>
     <div class="muted">${STN[w.sc]} · ${POS[w.pos]} · ${w.ph ? esc(w.ph) + " · " : ""}${w.tg ? "вошёл в бота" : "⏳ ещё не входил"}</div>
     ${w.on ? `<div class="row"><div class="l">🟢 На смене с ${dt(w.on)}</div><b class="num" id="t${w.id}"></b></div>
       ${queued(y => y.t === "sh" && y.op === "x" && y.w === w.id) ? `<div class="muted">⏳ Закрытие смены ждёт сохранения</div>`
         : `<button class="btn warn" data-wa="cls">⏹ Закрыть смену за него (указать, когда ушёл)</button>`}` : ""}
     ${w.ln ? `<div class="row"><div class="l">🔸 Личный долг<small>возвращает сам, не из зарплаты</small></div><b style="color:var(--warn)">${money(w.ln)}</b></div>` : ""}</div>`;
-  if (w.ZP) h += billCard(w, w.ZP, true);
-  h += billCard(w, Z);
+  if (w.ZP) h += billCard(WP.find(p => p.id === w.id) || w, w.ZP, true) + (two ? `<button class="btn line" data-cm="-1" style="margin:-4px 0 12px">✏️ Исправить ${mname(D.pv.m).toLowerCase()}</button>` : "");
+  h += billCard(w, Z, !!w.prev);
   h += `<div class="card"><h2>🗓 Календарь <small>отработано ${cr(w.cr)} ${pl(Math.round(w.cr), "смена", "смены", "смен")}</small></h2>
     ${calCard(w)}</div>`;
   if (w.hist) {
@@ -721,14 +733,14 @@ function workerPage(w) {
     <button class="btn" data-wa="bonus">🎁 Премия</button>
     <button class="btn warn" data-wa="fine">⚠️ Штраф</button>
     <button class="btn" data-wa="debt">➖ Долг из зарплаты</button>
-    <button class="btn warn" data-wa="loan">🔸 Дал в личный долг</button>
-    <button class="btn green" data-wa="ret">✅ Вернул личный долг</button></div></div>`;
+    ${w.prev ? "" : `<button class="btn warn" data-wa="loan">🔸 Дал в личный долг</button>
+    <button class="btn green" data-wa="ret">✅ Вернул личный долг</button>`}</div></div>`;
   const S = [["salary", "💼 Оклад", money(w.sal)], ["norm", "📅 Норма смен", cr(w.norm) + (w.G[0] ? " (по графику)" : "")], ["start_pay", "🟢 Аванс 1-го", money(w.sp)],
     ["station", "⛽ АЗС", STN[w.sc]], ["position", "👔 Должность", POS[w.pos]], ["hours", "🕒 Длина смены", w.hrs + " ч"], ["name", "✏️ Имя", esc(w.n)]];
-  h += fold("set", "⚙️ Настройки", `<div class="set" data-wa="sch"><span>🗓 График</span><b>${schText(w)} ›</b></div>${S.map(s => `<div class="set" data-set="${s[0]}"><span>${s[1]}</span><b>${s[2]} ›</b></div>`).join("")}
+  if (!w.prev) h += fold("set", "⚙️ Настройки", `<div class="set" data-wa="sch"><span>🗓 График</span><b>${schText(w)} ›</b></div>${S.map(s => `<div class="set" data-set="${s[0]}"><span>${s[1]}</span><b>${s[2]} ›</b></div>`).join("")}
     <div class="set" data-wa="act"><span>${w.act ? "🚫 Отключить доступ" : "✅ Включить доступ"}</span><b>›</b></div>
     <div class="set" data-wa="rm"><span style="color:var(--bad)">🗑 Удалить сотрудника</span><b>›</b></div>`);
-  h += fold("pre", "📥 До запуска бота", `
+  if (!w.prev) h += fold("pre", "📥 До запуска бота", `
     <div class="set" data-wa="pre"><span>Отработано без бота</span><b>${cr(w.pre)} смен ›</b></div>
     <div class="set" data-wa="ps"><span>Выдано 1-го</span><b>${money(sumK(w, "s"))} ›</b></div>
     <div class="set" data-wa="pm"><span>Выдано 15-го</span><b>${money(sumK(w, "m"))} ›</b></div>`);
@@ -767,23 +779,23 @@ function basePlan(w, m) {   // дни по графику без разовых 
   return out;
 }
 function calCard(w) {
-  const m = CALM ? nextM(D.m) : D.m, {on, q} = dayMarks(w, m), base = basePlan(w, m);
+  const m = CALM === 1 ? nextM(D.m) : D.m, {on, q} = dayMarks(w, m), base = basePlan(w, m);
   const off = Object.keys(on).filter(d => on[d] === 0).map(Number);
   const plan = [...new Set([...base, ...Object.keys(on).filter(d => on[d] === 1).map(Number)])].filter(d => on[d] !== 0);
   let ex = [];   // выходные сверх положенных
-  if (isDaily(w)) { const z = CALM ? null : liveZ(w); ex = [...new Set([...off, ...(z ? z[5] : [])])].sort((a, b) => a - b).slice(w.fr); }
-  const cap = CALM ? payCaps(m, [], {sp: w.sp}) : payCaps(m, w.P.map(p => [p[1], p[2], p[3]]), {sp: w.sp, mid: w.mid, end: w.proj});
-  return `<div class="mnav"><button data-cm="0" ${CALM ? "" : "disabled"}>‹</button><span>${mname(m)}</span><button data-cm="1" ${CALM ? "disabled" : ""}>›</button></div>
+  if (isDaily(w)) { const z = CALM === 1 ? null : liveZ(w); ex = [...new Set([...off, ...(z ? z[5] : [])])].sort((a, b) => a - b).slice(w.fr); }
+  const cap = CALM === 1 ? payCaps(m, [], {sp: w.sp}) : payCaps(m, w.P.map(p => [p[1], p[2], p[3]]), {sp: w.sp, mid: w.mid, end: w.proj});
+  return `<div class="mnav"><button data-cm="${CALM - 1}" ${CALM === 1 || (!CALM && WP.some(p => p.id === w.id)) ? "" : "disabled"}>‹</button><span>${mname(m)}</span><button data-cm="${CALM + 1}" ${CALM === 1 ? "disabled" : ""}>›</button></div>
     <div class="muted" style="margin-bottom:8px">Нажмите на день, чтобы отметить выходной. Нажмите ещё раз — отметка снимется.</div>
-    <div class="cal tap">${calHTML(m, CALM ? [] : w.S.filter(x => x[4] !== 2).map(x => [x[1], x[2], x[3]]), plan, CALM ? [] : w.MS, {off, cap, q, ex})}</div>
+    <div class="cal tap">${calHTML(m, CALM === 1 ? [] : w.S.filter(x => x[4] !== 2).map(x => [x[1], x[2], x[3]]), plan, CALM === 1 ? [] : w.MS, {off, cap, q, ex})}</div>
     <div class="legend"><span><i class="w"></i>отработано</span>${w.G[0] ? `<span><i class="pl"></i>по графику</span><span><i class="miss"></i>пропуск</span>` : ""}<span><i class="off"></i>выходной</span>${isDaily(w) ? `<span><i class="miss"></i>лишний выходной, вычет</span>` : ""}<span>✔ выдано</span><span style="color:var(--bad)">− брал деньги</span></div>`;
 }
 function tapDay(w, d) {
-  const m = CALM ? nextM(D.m) : D.m, ds = `${m}-${pad(d)}`, lab = `${d}.${m.slice(5)}`, today = iso(new Date());
+  const m = CALM === 1 ? nextM(D.m) : D.m, ds = `${m}-${pad(d)}`, lab = `${d}.${m.slice(5)}`, today = iso(new Date());
   const i = Q.findIndex(y => y.x.t === "day" && y.x.w === w.id && y.x.d === ds);
   if (i >= 0) { Q.splice(i, 1); drawQ(); go(); return; }
   const put = (v, t) => queue(`🗓 ${esc(w.n)}: ${lab} — ${t}`, {t: "day", w: w.id, d: ds, on: v});
-  const x = CALM ? null : w.S.find(y => y[4] !== 2 && new Date(y[1] * 1000).getDate() === d);
+  const x = CALM === 1 ? null : w.S.find(y => y[4] !== 2 && new Date(y[1] * 1000).getDate() === d);
   if (x) { shiftForm(w, x); return; }
   const {on} = dayMarks(w, m), planned = basePlan(w, m).includes(d);
   if (ds < today) {   // прошедший день без смены
@@ -827,13 +839,14 @@ function weekCard() {
 }
 
 function workerAction(w, a) {
-  const nm = w.n;
-  if (a === "give") form(`💵 Выдать деньги — ${nm}`, [MONEY("Сколько выдали", [100000, 200000, 500000, 1000000]), NOTE],
-    ([v, n]) => v > 0 ? queue(`💵 ${esc(nm)}: выдано ${fmt(v)}`, {t: "give", w: w.id, amt: v, n}) : "Введите сумму", "Сумма вычтется из его зарплаты.");
-  if (a === "bonus" || a === "fine") form(`${a === "bonus" ? "🎁 Премия" : "⚠️ Штраф"} — ${nm}`, [MONEY("Сумма", [50000, 100000, 200000]), NOTE],
-    ([v, n]) => v > 0 ? queue(`${a === "bonus" ? "🎁 премия" : "⚠️ штраф"} ${esc(nm)}: ${fmt(v)}`, {t: "adj", w: w.id, amt: a === "bonus" ? v : -v, n}) : "Введите сумму");
-  if (a === "debt") form(`➖ Долг из зарплаты — ${nm}`, [MONEY("Сумма долга"), NOTE],
-    ([v, n]) => v > 0 ? queue(`➖ долг ${esc(nm)}: ${fmt(v)}`, {t: "debt", w: w.id, amt: v, n}) : "Введите сумму", "Вычтется из ближайших выплат.");
+  const nm = w.n, m = D.m, mt = w.prev ? ` (${mname(m).toLowerCase()})` : "";
+  const dsel = w.prev ? [{type: "select", label: "Какого числа выдали", value: String(lastDay(m)), options: [...Array(lastDay(m))].map((_, i) => [String(i + 1), `${pad(i + 1)}.${m.slice(5)}`]).reverse()}] : [];
+  if (a === "give") form(`💵 Выдать деньги — ${nm}${mt}`, [MONEY("Сколько выдали", [100000, 200000, 500000, 1000000]), NOTE, ...dsel],
+    ([v, n, dd]) => v > 0 ? queue(`💵 ${esc(nm)}: выдано ${fmt(v)}${mt}`, {t: "give", w: w.id, amt: v, n, m, ...(dd ? {dd: +dd} : {})}) : "Введите сумму", "Сумма вычтется из его зарплаты.");
+  if (a === "bonus" || a === "fine") form(`${a === "bonus" ? "🎁 Премия" : "⚠️ Штраф"} — ${nm}${mt}`, [MONEY("Сумма", [50000, 100000, 200000]), NOTE],
+    ([v, n]) => v > 0 ? queue(`${a === "bonus" ? "🎁 премия" : "⚠️ штраф"} ${esc(nm)}: ${fmt(v)}${mt}`, {t: "adj", w: w.id, amt: a === "bonus" ? v : -v, n, m}) : "Введите сумму");
+  if (a === "debt") form(`➖ Долг из зарплаты — ${nm}${mt}`, [MONEY("Сумма долга"), NOTE],
+    ([v, n]) => v > 0 ? queue(`➖ долг ${esc(nm)}: ${fmt(v)}${mt}`, {t: "debt", w: w.id, amt: v, n, m}) : "Введите сумму", "Вычтется из ближайших выплат.");
   if (a === "loan") form(`🔸 Личный долг — ${nm}`, [MONEY("Сколько взял"), NOTE],
     ([v, n]) => v > 0 ? queue(`🔸 ${esc(nm)} взял в долг ${fmt(v)}`, {t: "loan", w: w.id, amt: v, n}) : "Введите сумму", "Из зарплаты не вычитается — возвращает сам.");
   if (a === "ret") form(`✅ Вернул личный долг — ${nm}`, [MONEY(`Сколько вернул (должен ${fmt(w.ln)})`, w.ln ? [w.ln] : null), NOTE],
@@ -865,10 +878,10 @@ function workerAction(w, a) {
     leaveForm(w, x ? x[0] : 0, w.on, 0);
   }
   if (a === "ash") {
-    const t0 = new Date(), first = new Date(t0.getFullYear(), t0.getMonth(), 1);
+    const t0 = w.prev ? new Date(+m.slice(0, 4), +m.slice(5, 7), 0) : new Date(), first = new Date(t0.getFullYear(), t0.getMonth(), 1);
     const days = [...Array(t0.getDate())].map((_, i) => addD(first, i)).reverse();
     form(`➕ Смена — ${nm}`, [
-      {type: "select", label: "День", value: iso(t0), options: days.map(d => [iso(d), dLab(d, Math.round((d - t0) / 864e5))])},
+      {type: "select", label: "День", value: iso(t0), options: days.map(d => [iso(d), dLab(d, w.prev ? -1 : Math.round((d - t0) / 864e5))])},
       {type: "select", label: "Засчитать", value: "1", options: [["1", "×1 полная смена"], ["0.5", "×0.5 половина"]]}],
       ([d, v]) => queue(`➕ ${esc(nm)}: смена ${d.slice(8)}.${d.slice(5, 7)} ×${cr(+v)}`, {t: "ash", w: w.id, d, v: +v}));
   }
@@ -950,7 +963,7 @@ function renderOwner() {
     if (!el) return;
     const ds = el.dataset;
     if (ds.tab) { TAB = ds.tab; go(); return; }
-    if (ds.w && !CUR) { CUR = +ds.w; CALM = 0; go(); window.scrollTo(0, 0); return; }
+    if (ds.w && !CUR) { CUR = +ds.w; setM(0); go(); window.scrollTo(0, 0); return; }
     if (ds.act === "bpre") queue("📥 внести «месяц до бота» всем", {t: "bpre"});
     if (ds.act === "add") addWorker();
     if (ds.early) {
@@ -976,7 +989,7 @@ function renderOwner() {
         shiftForm(w, w.S.find(y => y[0] === +ds.sh));
       }
       if (ds.day) tapDay(w, +ds.day);
-      if (ds.cm) { CALM = +ds.cm; go(); }
+      if (ds.cm) { const was = CALM; setM(+ds.cm); go(); if (el.closest(".tabs") || (el.classList.contains("btn") && was !== CALM)) window.scrollTo(0, 0); }
       if (ds.del) { const [k, id] = ds.del.split(":"); ask("Удалить запись «" + ds.dl + "»?", () => queue(`🗑 ${esc(w.n)}: ${esc(ds.dl)}`, {t: "del", w: w.id, typ: k, id: +id})); }
     }
   };
