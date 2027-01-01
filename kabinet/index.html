@@ -465,12 +465,12 @@ function owners() {
     bal: w[9], ds: w[10], h: w[11], ln: w[12], sal: w[13], sp: w[14], hrs: w[15], act: w[16], tg: w[17], ph: w[18],
     pre: w[19], due: w[20], done: w[21], P: w[22], A: w[23], L: w[24], mid: w[25], rem: w[26], proj: w[27],
     S: w[28] || [], G: w[29] || [0, "", "", 0], MS: w[30] || [], PL: w[31] || [], hist: w.length > 32 ? w[32] : 1,
-    X: w[33] || [], Z: w[34] || null, ZP: w[35] || null, fr: w[36] || 0, E: w[37] || [0, 0, 0, 0]}));
+    X: w[33] || [], Z: w[34] || null, ZP: w[35] || null, fr: w[36] || 0, E: w[37] || [0, 0, 0, 0], one: w[38] || (w[6] ? w[13] / w[6] : 0)}));
   D.of = D.of || []; WC = WS; M0 = D.m;
   const e = x => D.pv.t + x * 60;
   WP = D.pv ? D.pv.ws.filter(r => wk(r[0])).map(r => ({...wk(r[0]), cr: r[1], norm: r[2], sal: r[3], fr: r[4], pre: r[5], P: r[6], A: r[7],
     S: r[8].map(x => [x[0], e(x[1]), x[2] ? e(x[1] + x[2]) : 0, x[3], x[4]]), G: r[9], MS: r[10], X: r[11], Z: r[12],
-    E: [r[13], 0, 0, 0], L: [], ZP: null, on: 0, ln: 0, hist: 1, mid: 0, proj: 0, prev: 1})) : [];
+    E: [r[13], 0, 0, 0], one: r[14] || (r[2] ? r[3] / r[2] : 0), L: [], ZP: null, on: 0, ln: 0, hist: 1, mid: 0, proj: 0, prev: 1})) : [];
 }
 const wk = id => WS.find(w => w.id === id);
 const mname = m => `${TX.ru.month[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
@@ -649,7 +649,7 @@ function liveZ(w) {
     if (on[d] !== 0 && !(d === T && (w.G[3] || add[d])) && (!w.G[0] || base.includes(d) || on[d] === 1)) rem++;
   const need = isDaily(w) ? lastDay(m) - w.fr : w.norm;
   if (!w.G[0]) rem = Math.min(rem, Math.max(0, Math.ceil(need - have)));
-  const n = need - have - rem, cut = Math.min(w.sal, Math.max(0, n) * w.sal / w.norm), z = [...Z];
+  const n = need - have - rem, cut = Math.min(w.sal, Math.max(0, n) * w.one), z = [...Z];
   const offs = Object.keys(on).filter(d => on[d] === 0 && (!w.G[0] || base.includes(+d))).map(Number).sort((a, b) => a - b);
   z[1] = n; z[2] = cut; z[3] = rem + open; z[4] = offs; z[5] = Z[5].filter(d => !add[d] && !offs.includes(d)); z[10] = Z[10] + Z[2] - cut;
   return z;
@@ -664,7 +664,7 @@ function billCard(w, Z, prev) {
   const [m, short, cutA, rem, offs, miss0, extra, adj, carry, mid, total, , , zp] = Z;
   const mm = m.slice(5), ld = lastDay(m), miss = miss0.filter(d => !offs.includes(d)), dd = a => a.map(d => d + "." + mm).join(", ");
   const r = (l, sub, v, cls = "") => `<div class="row ${cls}"><div class="l">${l}${sub ? `<small>${sub}</small>` : ""}</div><b class="${v < 0 ? "minus" : ""}">${v < 0 ? "−" : ""}${fmt(Math.abs(v))}</b></div>`;
-  const one = w.norm ? w.sal / w.norm : 0, dn = n => `${cr(n)} ${Number.isInteger(n) ? pl(n, "день", "дня", "дней") : "дня"}`, sn = n => `${cr(n)} ${Number.isInteger(n) ? pl(n, "смена", "смены", "смен") : "смены"}`;
+  const one = w.one, dn = n => `${cr(n)} ${Number.isInteger(n) ? pl(n, "день", "дня", "дней") : "дня"}`, sn = n => `${cr(n)} ${Number.isInteger(n) ? pl(n, "смена", "смены", "смен") : "смены"}`;
   let h = r("Оклад", isDaily(w) ? `за ${dn(w.norm)}, 1 день = ${fmt(one)}` : `смен в месяце: ${cr(w.norm)}, 1 смена = ${fmt(one)}`, w.sal);
   if (isDaily(w)) {
     const all = [...offs, ...miss].sort((a, b) => a - b), ok = all.slice(0, w.fr), ex = all.slice(w.fr);
